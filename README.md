@@ -23,7 +23,8 @@ you save it.
   message handler or custom method editor open.
 - **Fix.** The light bulb on a row, Ctrl+. or the editor's right-click menu applies the linter's
   fix as an undoable edit. Fixes the linter marks unsafe are labeled "may change behavior".
-  **Fix all** applies only the safe ones. Save the project to keep a fix.
+  **Fix all**, shown when there are safe fixes, applies only those. Save the project to keep a
+  fix.
 - **Suppress.** Right-click a script finding to add `# iglint: ignore[CODE]` to its line.
 - **Rule documentation.** Right-click a finding for the rule's documentation from the bundled
   linter.
@@ -158,7 +159,7 @@ see `CLAUDE.md`.
   linted on its own, so references to and from the rest of the project are not checked.
 - **A Perspective dialog shows no findings.** Findings in dialogs come from the text the view
   holds. Apply the dialog's changes and they appear after a short pause.
-- **Fix all is disabled.** None of the shown findings has a safe fix. Single fixes marked "may
+- **There is no Fix all button.** It shows only while a shown finding has a safe fix. Single fixes marked "may
   change behavior" are still available on each row; see Configuration for making them safe. The
   linter judges a fix against every project on the gateway, so code it cannot see into in any
   project (a third-party Perspective component, for one) keeps fixes elsewhere unsafe too. The

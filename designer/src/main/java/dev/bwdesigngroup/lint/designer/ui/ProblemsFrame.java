@@ -251,6 +251,9 @@ public final class ProblemsFrame extends DockableFrame {
         errors.setText(Integer.toString(counts.errors()));
         warnings.setText(Integer.toString(counts.warnings()));
         infos.setText(Integer.toString(counts.infos()));
+        // the linter rarely reports info; the toggle shows when there is some, or when it hides
+        // some
+        infos.setVisible(counts.infos() > 0 || !infos.isSelected());
 
         List<Finding> shown = new ArrayList<>(scoped.size());
         for (Finding f : scoped) {
@@ -260,9 +263,8 @@ public final class ProblemsFrame extends DockableFrame {
         }
         visible = shown;
         int safe = (int) shown.stream().filter(Finding::hasSafeFix).count();
-        fixAll.setEnabled(safe > 0);
-        fixAll.setToolTipText(
-                safe > 0 ? I18n.get("fixAll.tooltip", safe) : I18n.get("fixAll.none"));
+        fixAll.setVisible(safe > 0);
+        fixAll.setToolTipText(I18n.get("fixAll.tooltip", safe));
 
         String error = client.error();
         banner.setVisible(error != null && client.isReady());

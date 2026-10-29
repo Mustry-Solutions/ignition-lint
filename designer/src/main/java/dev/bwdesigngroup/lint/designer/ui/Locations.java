@@ -4,6 +4,7 @@ import dev.bwdesigngroup.lint.common.ViewNodePath;
 import dev.bwdesigngroup.lint.common.model.Finding;
 import dev.bwdesigngroup.lint.designer.I18n;
 import java.util.List;
+import java.util.Map;
 
 /** How a finding's place reads in the Problems list: the resource, then the element in it. */
 public final class Locations {
@@ -11,6 +12,36 @@ public final class Locations {
     static final String LIBRARY_TYPE = "script-python";
     static final String PERSPECTIVE = "com.inductiveautomation.perspective";
     static final String VIEWS = "views";
+
+    /** Project Browser names of resource types, by {@code module/type}. */
+    private static final Map<String, String> TYPE_NAMES =
+            Map.ofEntries(
+                    Map.entry("ignition/startup", "Gateway Events/Startup"),
+                    Map.entry("ignition/shutdown", "Gateway Events/Shutdown"),
+                    Map.entry("ignition/update", "Gateway Events/Update"),
+                    Map.entry("ignition/timer", "Gateway Events/Timer"),
+                    Map.entry("ignition/tag-change", "Gateway Events/Tag Change"),
+                    Map.entry("ignition/scheduled", "Gateway Events/Scheduled"),
+                    Map.entry("ignition/message", "Gateway Events/Message"),
+                    Map.entry("ignition/named-query", "Named Queries"),
+                    Map.entry(PERSPECTIVE + "/page-config", "Page Configuration"),
+                    Map.entry(PERSPECTIVE + "/session-props", "Session Properties"),
+                    Map.entry(PERSPECTIVE + "/style-classes", "Styles"),
+                    Map.entry(PERSPECTIVE + "/startup", "Session Events/Startup"),
+                    Map.entry(PERSPECTIVE + "/shutdown", "Session Events/Shutdown"),
+                    Map.entry(PERSPECTIVE + "/page-startup", "Session Events/Page Startup"),
+                    Map.entry(PERSPECTIVE + "/key-event", "Session Events/Keystroke"),
+                    Map.entry(PERSPECTIVE + "/message", "Session Events/Message"),
+                    Map.entry(PERSPECTIVE + "/barcode", "Session Events/Barcode"),
+                    Map.entry(PERSPECTIVE + "/bluetooth", "Session Events/Bluetooth"),
+                    Map.entry(PERSPECTIVE + "/nfc-scan", "Session Events/NFC"),
+                    Map.entry(PERSPECTIVE + "/accelerometer", "Session Events/Accelerometer"),
+                    Map.entry(
+                            PERSPECTIVE + "/auth-challenge",
+                            "Session Events/Authentication Challenge"),
+                    Map.entry(
+                            PERSPECTIVE + "/form-submission-handler",
+                            "Gateway Events/Form Submission"));
 
     private Locations() {}
 
@@ -31,7 +62,8 @@ public final class Locations {
 
     /**
      * The resource as the Designer names it: a library script by its module path ({@code
-     * general.audit}), a view by its path, anything else by its type and path.
+     * general.audit}), a view by its path, anything else by its Project Browser folder and path
+     * ({@code Gateway Events/Timer/poll}), or its type and path for types without a known name.
      */
     public static String resource(Finding f) {
         if (!f.isProjectResource()) {
@@ -44,7 +76,8 @@ public final class Locations {
         if (isView(f)) {
             return path;
         }
-        return path.isEmpty() ? f.typeId() : f.typeId() + "/" + path;
+        String type = TYPE_NAMES.getOrDefault(f.moduleId() + "/" + f.typeId(), f.typeId());
+        return path.isEmpty() ? type : type + "/" + path;
     }
 
     /**

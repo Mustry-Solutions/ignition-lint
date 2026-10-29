@@ -2,6 +2,7 @@ package dev.bwdesigngroup.lint.designer.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.bwdesigngroup.lint.common.model.Finding;
 import dev.bwdesigngroup.lint.common.model.Severity;
 import dev.bwdesigngroup.lint.designer.I18n;
 import dev.bwdesigngroup.lint.designer.TestFindings;
@@ -51,6 +52,46 @@ class LocationsTest {
         assertEquals("view \u203a custom.unusedFlag", element("view.custom.unusedFlag"));
         assertEquals("view \u203a params.line change script", element("view.params.line@onChange"));
         assertEquals("Logo", element("root/Logo"));
+    }
+
+    @Test
+    void otherResourcesAreNamedAsInTheProjectBrowser() {
+        assertEquals(
+                "Page Configuration",
+                resource("com.inductiveautomation.perspective", "page-config", ""));
+        assertEquals("Gateway Events/Timer/poll", resource("ignition", "timer", "poll"));
+        assertEquals("webdev-thing/api", resource("com.example", "webdev-thing", "api"));
+    }
+
+    private static String resource(String moduleId, String typeId, String path) {
+        return Locations.resource(
+                new Finding(
+                        "REF007",
+                        "popup-param-mismatch",
+                        Severity.WARNING,
+                        "m",
+                        "projects/P/"
+                                + moduleId
+                                + "/"
+                                + typeId
+                                + (path.isEmpty() ? "" : "/" + path)
+                                + "/config.json",
+                        "P",
+                        moduleId,
+                        typeId,
+                        path,
+                        "config.json",
+                        1,
+                        1,
+                        1,
+                        2,
+                        0,
+                        1,
+                        "",
+                        "fp",
+                        null,
+                        null,
+                        null));
     }
 
     private static String element(String nodePath) {
