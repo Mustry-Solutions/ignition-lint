@@ -1,0 +1,11 @@
+# Local-dev overlay: load the unsigned dev build on the 8.3 gateway.
+#   docker compose -f docker-compose.yaml -f docker-compose.unsigned.yaml up -d
+services:
+  gateway:
+    volumes:
+      - ../build/Ignition-Lint.unsigned.modl:/usr/local/bin/ignition/user-lib/modules/Ignition-Lint.modl
+    command: >
+      -n ignition-lint
+      --
+      -Dignition.allowunsignedmodules=true
+      gateway.useProxyForwardedHeader=true

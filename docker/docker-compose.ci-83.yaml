@@ -1,0 +1,41 @@
+# CI overlay for the 8.3 integration lane. Used as:
+#   docker compose -f docker-compose.yaml -f docker-compose.ci-83.yaml up -d --wait
+#
+# Stock IA image (the bwdesigngroup/ignition-docker image is 8.1-only). The workflow signs the
+# modl with a throwaway self-signed cert and the base compose's ACCEPT_MODULE_CERTS /
+# ACCEPT_MODULE_LICENSES trust it at first boot. Mixed-case module ids are matched only from
+# 8.3.8; the lane runs the base compose's 8.3.9 pin.
+#
+# Compose merges volumes by container path, so these two replace the dev mounts. The projects
+# mount covers the WHOLE data/projects folder from a world-writable copy of examples/projects the
+# workflow stages in docker/projects-runtime (a runner checkout is owned by the runner user; the
+# gateway runs as the non-root ignition user and writes data/projects/.resources).
+services:
+  gateway:
+    command: >
+      -n ignition-lint-ci
+    ports:
+      - "8088:8088"
+    networks:
+      default:
+        aliases: [gateway]
+      proxy:
+    labels:
+      traefik.enable: "false"
+    volumes:
+      - ../build/Ignition-Lint.modl:/usr/local/bin/ignition/user-lib/modules/Ignition-Lint.modl:ro
+      - ./projects-runtime:/usr/local/bin/ignition/data/projects
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8088/StatusPing | grep -q RUNNING"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 180s
+
+networks:
+  default:
+  # The dev compose declares `proxy` as external (managed by the host Traefik stack). On a GitHub
+  # Actions runner that network does not exist, so shadow it with a throwaway local network.
+  proxy:
+    external: false
+    name: proxy-ci
