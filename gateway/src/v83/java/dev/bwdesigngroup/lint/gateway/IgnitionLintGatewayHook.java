@@ -114,6 +114,7 @@ public class IgnitionLintGatewayHook extends AbstractGatewayModuleHook {
                     }
                 };
         context.getProjectManager().addListener(projectListener);
+        service.watchConfiguration();
         logger.info("Ignition Lint gateway hook started");
     }
 

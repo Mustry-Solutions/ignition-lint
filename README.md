@@ -28,7 +28,8 @@ you save it.
 - **Rule documentation.** Right-click a finding for the rule's documentation from the bundled
   linter.
 - **Status bar and Project Browser.** The status bar shows the project's error and warning counts
-  (click to open Problems); resources with errors or warnings carry a badge.
+  (click to open Problems). Resources with errors or warnings carry a badge, and a collapsed folder
+  carries the error badge when something inside it has errors.
 - **Gateway engine.** The gateway lints saved projects, lints them again shortly after each save
   and tells the open Designers. The same findings are served over REST for scripts and CI.
 
@@ -61,11 +62,13 @@ or a view to see its findings in place.
 
 ### Configuration
 
-The linter reads `iglint.toml` in the project folder on the gateway
-(`data/projects/<project>/iglint.toml`). It selects rules, sets severities and controls fixes; see
-the [iglint documentation](https://iglint.mustrysolutions.com) for the settings. The file is not a
+The linter reads `iglint.toml` from the project folder on the gateway and the folders above it:
+`data/projects/<project>/iglint.toml` for one project, `data/iglint.toml` for every project on the
+gateway. It selects rules, sets severities and controls fixes; see the
+[iglint documentation](https://iglint.mustrysolutions.com) for the settings. The file is not a
 project resource, so the Designer does not edit it. Keep it with the project in source control or
-edit it on the gateway. Errors in the file are shown at the top of the Problems panel.
+edit it on the gateway. Open Designers pick up a change within a few seconds, and errors in the
+file are shown at the top of the Problems panel.
 
 Many fixes are unsafe by default because a script might read project files. A project whose
 scripts never do can say so, and those fixes become safe:
@@ -142,12 +145,24 @@ see `CLAUDE.md`.
   not available on this gateway" with the reason: an unsupported platform, or a data folder where
   the bundled executable cannot be unpacked or run (for example mounted `noexec`). Set
   `ignition-lint.binary` to an iglint executable that can run there.
+- **Every Tailwind class is reported as an unknown style class (STYLE001).** The linter checks
+  class names against the project's style classes and the gateway's themes; it does not see the
+  CSS the Perspective Tailwind module generates. Turn the rule off for those projects:
+
+  ```toml
+  [rules.STYLE001]
+  enabled = false
+  ```
+
 - **A new script shows fewer findings than expected.** Until a resource is saved once, it is
   linted on its own, so references to and from the rest of the project are not checked.
 - **A Perspective dialog shows no findings.** Findings in dialogs come from the text the view
   holds. Apply the dialog's changes and they appear after a short pause.
 - **Fix all is disabled.** None of the shown findings has a safe fix. Single fixes marked "may
-  change behavior" are still available on each row; see Configuration for making them safe.
+  change behavior" are still available on each row; see Configuration for making them safe. The
+  linter judges a fix against every project on the gateway, so code it cannot see into in any
+  project (a third-party Perspective component, for one) keeps fixes elsewhere unsafe too. The
+  fix's tooltip says which code.
 - **REST answers 401 or 403.** 401: no or unknown token. 403: the token's security levels are not
   in the gateway's read permissions.
 

@@ -127,6 +127,46 @@ class LintServiceTest {
     }
 
     @Test
+    void aChangedConfigurationIsLintedAgain() throws Exception {
+        linter.next(0, report("fp", 1), "");
+        linter.next(0, "[]", "");
+        long first = service.projectFindings("Demo", -1, false).revision();
+
+        Files.writeString(data.resolve("projects/Demo/iglint.toml"), "ignore = [\"SCR102\"]\n");
+        ProjectFindings again = service.projectFindings("Demo", first, false);
+
+        assertTrue(again.revision() > first);
+        assertEquals(List.of(), again.findings());
+        assertEquals(2, linter.calls.size());
+    }
+
+    @Test
+    void aConfigurationChangeAboveTheProjectIsPickedUpAndDesignersAreTold() throws Exception {
+        linter.next(0, report("fp", 1), "");
+        linter.next(0, "[]", "");
+        service.projectFindings("Demo", -1, false);
+
+        Files.writeString(data.resolve("iglint.toml"), "ignore = [\"SCR102\"]\n");
+        service.checkConfiguration();
+        CountDownLatch done = new CountDownLatch(1);
+        scheduler.schedule(done::countDown, 200, TimeUnit.MILLISECONDS);
+        done.await(5, TimeUnit.SECONDS);
+
+        assertEquals(2, linter.calls.size());
+        assertEquals(1, notified.size());
+    }
+
+    @Test
+    void anUnchangedConfigurationLintsNothing() {
+        linter.next(0, report("fp", 1), "");
+        service.projectFindings("Demo", -1, false);
+
+        service.checkConfiguration();
+
+        assertEquals(1, linter.calls.size());
+    }
+
+    @Test
     void configurationErrorsComeBackAsTheError() {
         linter.next(2, "", "error: iglint.toml:3: unknown rule `FOO`\n");
 

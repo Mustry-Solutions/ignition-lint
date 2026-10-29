@@ -1,7 +1,9 @@
 package dev.bwdesigngroup.lint.designer.ui;
 
+import dev.bwdesigngroup.lint.common.ViewNodePath;
 import dev.bwdesigngroup.lint.common.model.Finding;
 import dev.bwdesigngroup.lint.designer.I18n;
+import java.util.List;
 
 /** How a finding's place reads in the Problems list: the resource, then the element in it. */
 public final class Locations {
@@ -46,8 +48,8 @@ public final class Locations {
     }
 
     /**
-     * The element inside the resource: the line of a script, the component and property of a view,
-     * or the linter's node path.
+     * The element inside the resource: the line of a script, the component and what in it of a view
+     * ({@code Details › onActionPerformed}), or the linter's node path.
      */
     public static String element(Finding f) {
         boolean script = isScriptFile(f);
@@ -55,7 +57,52 @@ public final class Locations {
         if (script || node == null || node.isEmpty() || isLibraryScript(f)) {
             return I18n.get("row.line", f.line());
         }
+        if (isView(f)) {
+            ViewNodePath path = ViewNodePath.parse(node);
+            if (path != null) {
+                return viewElement(path);
+            }
+        }
         return node;
+    }
+
+    /** The component by its name (the view as {@code view}), then the part of it. */
+    static String viewElement(ViewNodePath p) {
+        List<String> names = p.componentNames();
+        String owner = names.isEmpty() ? p.owner() : names.get(names.size() - 1);
+        String part = part(p);
+        return part == null ? owner : owner + " \u203a " + part;
+    }
+
+    private static String part(ViewNodePath p) {
+        if (p.isEvent()) {
+            int action = p.eventActionIndex();
+            return action < 0 ? p.eventName() : I18n.get("loc.action", p.eventName(), action + 1);
+        }
+        if (p.messageHandler() != null) {
+            return I18n.get("loc.handler", p.messageHandler());
+        }
+        if (p.customMethod() != null) {
+            return p.customMethod() + "()";
+        }
+        if (p.extensionFunction() != null) {
+            return p.extensionFunction() + "()";
+        }
+        String property = p.property();
+        if (property == null) {
+            return null;
+        }
+        int transform = p.transformIndex();
+        if (transform >= 0) {
+            return I18n.get("loc.transform", property, transform + 1);
+        }
+        if (p.isBinding()) {
+            return I18n.get("loc.binding", property);
+        }
+        if (p.isChangeScript()) {
+            return I18n.get("loc.changeScript", property);
+        }
+        return property;
     }
 
     /** {@code resource · element}, or just the element when the resource goes without saying. */

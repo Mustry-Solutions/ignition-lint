@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,6 +46,11 @@ import org.slf4j.LoggerFactory;
  * the linter checks references across the whole workspace; projects a Designer asked for in the
  * last {@link #ACTIVE_WINDOW} are linted again shortly after and their Designers are told.
  *
+ * <p>The linter's configuration ({@code iglint.toml} and the files listed in {@link #CONFIG_FILES},
+ * in the project folder or any folder above it up to the data folder) is not a project resource, so
+ * changing it raises no project event. {@link #checkConfiguration()} looks for changes to it every
+ * {@link #CONFIG_POLL_MS} and lints those projects again.
+ *
  * <p>Unsaved Designer edits never touch the disk: each file is linted from standard input under its
  * own path, so the rest of the workspace is what the gateway saved.
  */
@@ -60,6 +66,12 @@ public final class LintService {
     static final long RECHECK_DELAY_MS = 750;
     static final int MAX_FILES = 50;
     static final int MAX_FILE_CHARS = 16 * 1024 * 1024;
+
+    /** Files that change what the linter reports for a project in their folder or below it. */
+    static final List<String> CONFIG_FILES =
+            List.of("iglint.toml", ".iglint.toml", "pyproject.toml", ".iglint-baseline.json");
+
+    static final long CONFIG_POLL_MS = 3000;
 
     private static final Pattern RULE = Pattern.compile("[A-Za-z][A-Za-z0-9-]{0,63}");
     private static final Pattern FIXED = Pattern.compile("Fixed (\\d+) (?:issue|error|finding)");
@@ -84,6 +96,7 @@ public final class LintService {
     private static final class State {
         ProjectFindings current;
         boolean stale = true;
+        String configStamp;
         long lastRequested;
         ScheduledFuture<?> recheck;
     }
@@ -122,12 +135,14 @@ public final class LintService {
             return ProjectFindings.failed(project, 0, problem);
         }
         State state = states.computeIfAbsent(project, p -> new State());
+        String stamp = configStamp(project);
         ProjectFindings result;
         synchronized (state) {
             state.lastRequested = System.currentTimeMillis();
-            if (state.current == null || state.stale || force) {
+            if (state.current == null || state.stale || force || !stamp.equals(state.configStamp)) {
                 state.current = check(project);
                 state.stale = false;
+                state.configStamp = stamp;
             }
             result = state.current;
         }
@@ -193,6 +208,7 @@ public final class LintService {
             if (!state.stale) {
                 return;
             }
+            state.configStamp = configStamp(project);
             result = check(project);
             state.current = result;
             state.stale = false;
@@ -202,6 +218,70 @@ public final class LintService {
         } catch (Exception e) {
             logger.debug("Could not notify Designers about {}", project, e);
         }
+    }
+
+    /** Looks for configuration changes every {@link #CONFIG_POLL_MS}, until the scheduler stops. */
+    public void watchConfiguration() {
+        scheduler.scheduleWithFixedDelay(
+                this::checkConfiguration, CONFIG_POLL_MS, CONFIG_POLL_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Lints the projects Designers are looking at again when their configuration changed since they
+     * were last linted, and tells their Designers.
+     */
+    void checkConfiguration() {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, State> e : states.entrySet()) {
+            String name = e.getKey();
+            State state = e.getValue();
+            try {
+                if (now - state.lastRequested > ACTIVE_WINDOW.toMillis()) {
+                    continue;
+                }
+                String stamp = configStamp(name);
+                synchronized (state) {
+                    if (state.current == null
+                            || state.recheck != null
+                            || stamp.equals(state.configStamp)) {
+                        continue;
+                    }
+                    state.stale = true;
+                    state.recheck =
+                            scheduler.schedule(() -> recheck(name), 0, TimeUnit.MILLISECONDS);
+                }
+                logger.debug("The linter configuration of {} changed", name);
+            } catch (RuntimeException ex) {
+                logger.debug("Could not check the configuration of {}", name, ex);
+            }
+        }
+    }
+
+    /**
+     * The paths, sizes and modification times of the configuration files that apply to a project,
+     * from its folder up to the data folder.
+     */
+    String configStamp(String project) {
+        StringBuilder stamp = new StringBuilder();
+        Path dir = dataDir.resolve(ResourceFile.PROJECTS_DIR).resolve(project);
+        while (dir != null && dir.startsWith(dataDir)) {
+            for (String name : CONFIG_FILES) {
+                Path file = dir.resolve(name);
+                try {
+                    BasicFileAttributes a = Files.readAttributes(file, BasicFileAttributes.class);
+                    stamp.append(file)
+                            .append(':')
+                            .append(a.size())
+                            .append(':')
+                            .append(a.lastModifiedTime().toMillis())
+                            .append('\n');
+                } catch (IOException absent) {
+                    // not there: nothing to stamp
+                }
+            }
+            dir = dir.getParent();
+        }
+        return stamp.toString();
     }
 
     /** Lints the saved project. Never throws: failures come back as the result's error. */
