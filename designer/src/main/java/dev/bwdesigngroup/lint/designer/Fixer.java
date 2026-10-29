@@ -119,7 +119,7 @@ public final class Fixer {
      * The text with a suppression of {@code code} at the end of a 1-based line, joining an existing
      * {@code # iglint: ignore[...]} on that line; null when the line does not exist.
      */
-    static String withSuppression(String text, int line, String code) {
+    public static String withSuppression(String text, int line, String code) {
         TextIndex index = new TextIndex(text);
         if (line < 1 || line > index.lineCount()) {
             return null;

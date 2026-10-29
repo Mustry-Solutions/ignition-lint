@@ -192,7 +192,7 @@ public final class ProblemsFrame extends DockableFrame {
 
     private JToggleButton severityToggle(Severity severity, String key) {
         JToggleButton b = new JToggleButton("0", Icons.severity(severity), true);
-        b.setName("IgnitionLint.Filter." + severity.wireName());
+        b.setName("IgnitionLint.Severity." + severity.wireName());
         b.setToolTipText(I18n.get("filter.tooltip", I18n.get(key)));
         b.addActionListener(e -> refresh());
         return b;

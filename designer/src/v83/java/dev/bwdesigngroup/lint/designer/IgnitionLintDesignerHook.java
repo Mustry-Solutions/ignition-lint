@@ -9,6 +9,7 @@ import com.jidesoft.docking.DockableFrame;
 import com.jidesoft.docking.DockingManager;
 import dev.bwdesigngroup.lint.common.IgnitionLintConstants;
 import dev.bwdesigngroup.lint.designer.browser.BrowserBadges;
+import dev.bwdesigngroup.lint.designer.editor.DialogScripts;
 import dev.bwdesigngroup.lint.designer.editor.ScriptEditors;
 import dev.bwdesigngroup.lint.designer.nav.Navigator;
 import dev.bwdesigngroup.lint.designer.ui.ProblemsFrame;
@@ -31,6 +32,7 @@ public class IgnitionLintDesignerHook extends AbstractDesignerModuleHook {
     private DesignerContext context;
     private LintClient client;
     private ScriptEditors editors;
+    private DialogScripts dialogs;
     private DesignerSync sync;
     private Fixer fixer;
     private CurrentEditor current;
@@ -59,6 +61,7 @@ public class IgnitionLintDesignerHook extends AbstractDesignerModuleHook {
         LintActions actions = new LintActions(context, client, navigator, fixer);
         editors.setActions(actions);
         current = new CurrentEditor(context, files);
+        dialogs = new DialogScripts(context, client, editors, current::path);
         problems = new ProblemsFrame(client, current, actions);
         status = new StatusIndicator(client, this::showProblems);
         badges = new BrowserBadges(context, client);
@@ -69,6 +72,7 @@ public class IgnitionLintDesignerHook extends AbstractDesignerModuleHook {
         SwingUtilities.invokeLater(
                 () -> {
                     editors.start();
+                    dialogs.start();
                     sync.start();
                     current.start();
                     badges.start();
@@ -105,6 +109,7 @@ public class IgnitionLintDesignerHook extends AbstractDesignerModuleHook {
         badges.stop();
         current.stop();
         sync.stop();
+        dialogs.stop();
         editors.stop();
         fixer.stop();
         client.stop();

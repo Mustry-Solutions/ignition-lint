@@ -15,6 +15,9 @@ package dev.bwdesigngroup.lint.common.model;
  * @param nodePath the linter's path of the element inside the resource ({@code
  *     root/Title.props.text@binding}, {@code general.audit}), or null
  * @param fingerprint stable across line moves; identifies the finding for a fix
+ * @param embedded for a finding inside a script or expression stored as a JSON string (a view's
+ *     event script, transform, binding expression), that string and the finding's range in it; null
+ *     otherwise
  */
 public record Finding(
         String code,
@@ -36,7 +39,8 @@ public record Finding(
         String nodePath,
         String fingerprint,
         Fix fix,
-        String url) {
+        String url,
+        Embedded embedded) {
 
     /**
      * A fix the linter can make.
@@ -54,6 +58,12 @@ public record Finding(
             return "safe".equals(applicability) || "unsafe".equals(applicability);
         }
     }
+
+    /**
+     * The script or expression a finding is in, as an editor shows it, and the finding's range in
+     * it ({@code char}s).
+     */
+    public record Embedded(String text, int offset, int length) {}
 
     public Category category() {
         return Category.ofCode(code);

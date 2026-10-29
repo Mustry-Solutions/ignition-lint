@@ -1,5 +1,6 @@
 package dev.bwdesigngroup.lint.gateway.linter;
 
+import dev.bwdesigngroup.lint.common.JsonStrings;
 import dev.bwdesigngroup.lint.common.ResourceFile;
 import dev.bwdesigngroup.lint.common.TextIndex;
 import dev.bwdesigngroup.lint.common.model.Finding;
@@ -15,6 +16,17 @@ public final class Findings {
      *     (offsets are then -1)
      */
     public static Finding of(Diagnostic d, Function<String, TextIndex> texts) {
+        return of(d, texts, f -> null);
+    }
+
+    /**
+     * @param strings the string literals of a JSON file by its data-relative path, or null; used to
+     *     attach the script or expression a finding inside a view is in
+     */
+    public static Finding of(
+            Diagnostic d,
+            Function<String, TextIndex> texts,
+            Function<String, JsonStrings> strings) {
         String file = normalize(d.filename());
         ResourceFile resource = ResourceFile.parseDataPath(file);
         int line = d.location() == null ? 1 : d.location().row();
@@ -36,6 +48,16 @@ public final class Findings {
                             d.fix().message(),
                             reason(d.fix().unsafeReason()));
         }
+        Finding.Embedded embedded = null;
+        if (offset >= 0 && file != null && file.endsWith(".json") && isElement(d.nodePath())) {
+            JsonStrings literals = strings.apply(file);
+            JsonStrings.Decoded decoded =
+                    literals == null ? null : literals.decodeAt(offset, Math.max(0, length));
+            if (decoded != null) {
+                embedded =
+                        new Finding.Embedded(decoded.value(), decoded.offset(), decoded.length());
+            }
+        }
         return new Finding(
                 d.code(),
                 d.name(),
@@ -56,7 +78,16 @@ public final class Findings {
                 d.nodePath(),
                 d.fingerprint(),
                 fix,
-                d.url());
+                d.url(),
+                embedded);
+    }
+
+    /**
+     * Whether a node path names something an editor of its own shows (after {@code @}: a binding,
+     * transform, event action, component script or change script), rather than a property value.
+     */
+    static boolean isElement(String nodePath) {
+        return nodePath != null && nodePath.indexOf('@') >= 0;
     }
 
     private static String reason(Diagnostic.UnsafeReason r) {

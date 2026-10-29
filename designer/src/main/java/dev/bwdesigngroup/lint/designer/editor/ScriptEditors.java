@@ -191,7 +191,7 @@ public final class ScriptEditors {
             return false;
         }
         a.area.forceReparsing(a.parser);
-        for (LintParser.Placed p : a.parser.placed()) {
+        for (Placement.Placed p : a.parser.placed()) {
             if (p.finding().equals(finding)) {
                 a.area.setCaretPosition(Math.min(p.end(), a.area.getDocument().getLength()));
                 a.area.moveCaretPosition(p.start());
@@ -208,6 +208,16 @@ public final class ScriptEditors {
         } catch (BadLocationException e) {
             return false;
         }
+    }
+
+    /** Whether a text area belongs to an editor of the Scripting workspace. */
+    public boolean manages(RSyntaxTextArea area) {
+        for (Attached a : attached.values()) {
+            if (a.area == area) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a file is open in an editor here. */
@@ -339,19 +349,30 @@ public final class ScriptEditors {
         }
 
         @Override
-        public List<Finding> findings() {
-            return client.findingsFor(file.projectPath());
-        }
-
-        @Override
-        public String lintedText() {
+        public List<Placement.Placed> place(String now) {
+            List<Finding> findings = client.findingsFor(file.projectPath());
+            if (findings.isEmpty()) {
+                return List.of();
+            }
             String linted = client.lintedText(file.projectPath());
-            return linted != null ? linted : files.committedText(file).orElse(null);
-        }
-
-        @Override
-        public boolean wholeFile() {
-            return whole;
+            if (linted == null) {
+                linted = files.committedText(file).orElse(null);
+            }
+            if (whole) {
+                return Placement.byShift(findings, linted, now);
+            }
+            if (linted == null) {
+                return List.of();
+            }
+            List<Placement.Anchor> anchors = new ArrayList<>();
+            for (Finding f : findings) {
+                if (f.offset() >= 0) {
+                    anchors.add(
+                            new Placement.Anchor(
+                                    f, linted, f.offset(), f.offset() + Math.max(0, f.length())));
+                }
+            }
+            return Placement.byLines(anchors, now);
         }
 
         @Override
@@ -376,7 +397,7 @@ public final class ScriptEditors {
             }
             int at = clickedOffset();
             List<Finding> here = new ArrayList<>();
-            for (LintParser.Placed p : parser.placed()) {
+            for (Placement.Placed p : parser.placed()) {
                 if (at >= p.start() && at <= p.end()) {
                     here.add(p.finding());
                 }

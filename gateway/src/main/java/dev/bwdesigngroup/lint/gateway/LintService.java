@@ -1,6 +1,7 @@
 package dev.bwdesigngroup.lint.gateway;
 
 import dev.bwdesigngroup.lint.common.IgnitionLintConstants;
+import dev.bwdesigngroup.lint.common.JsonStrings;
 import dev.bwdesigngroup.lint.common.ResourceFile;
 import dev.bwdesigngroup.lint.common.TextIndex;
 import dev.bwdesigngroup.lint.common.model.FileText;
@@ -237,9 +238,18 @@ public final class LintService {
         }
         Map<String, TextIndex> texts = new HashMap<>();
         Function<String, TextIndex> fromDisk = file -> texts.computeIfAbsent(file, this::readIndex);
+        Map<String, JsonStrings> strings = new HashMap<>();
+        Function<String, JsonStrings> literals =
+                file ->
+                        strings.computeIfAbsent(
+                                file,
+                                f -> {
+                                    TextIndex index = fromDisk.apply(f);
+                                    return index == null ? null : new JsonStrings(index.text());
+                                });
         List<Finding> findings = new ArrayList<>(diagnostics.size());
         for (Diagnostic d : diagnostics) {
-            findings.add(Findings.of(d, fromDisk));
+            findings.add(Findings.of(d, fromDisk, literals));
         }
         logger.debug(
                 "Linted project {} in {} ms: {} finding(s)",
@@ -287,11 +297,17 @@ public final class LintService {
         try {
             List<Diagnostic> diagnostics = lintText(resource.dataPath(), text);
             TextIndex index = new TextIndex(text);
+            JsonStrings literals =
+                    resource.dataKey().endsWith(".json") ? new JsonStrings(text) : null;
             String dataPath = resource.dataPath();
             List<Finding> findings = new ArrayList<>();
             for (Diagnostic d : diagnostics) {
                 if (dataPath.equals(Findings.normalize(d.filename()))) {
-                    findings.add(Findings.of(d, f -> dataPath.equals(f) ? index : null));
+                    findings.add(
+                            Findings.of(
+                                    d,
+                                    f -> dataPath.equals(f) ? index : null,
+                                    f -> dataPath.equals(f) ? literals : null));
                 }
             }
             return new LintResult.FileFindings(path, List.copyOf(findings), null);

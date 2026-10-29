@@ -23,10 +23,28 @@ public final class ProblemRows {
      * @param worst the worst severity among the category's findings
      */
     public record Header(Category category, int count, Severity worst, boolean expanded)
-            implements Row {}
+            implements Row {
+        /** What screen readers and the list's accessible context read. */
+        @Override
+        public String toString() {
+            return category.title() + " (" + count + ")";
+        }
+    }
 
     /** A finding. */
-    public record Item(Finding finding) implements Row {}
+    public record Item(Finding finding) implements Row {
+        @Override
+        public String toString() {
+            return finding.severity().wireName()
+                    + " "
+                    + finding.code()
+                    + ": "
+                    + finding.message()
+                    + " ("
+                    + Locations.describe(finding, true)
+                    + ")";
+        }
+    }
 
     private ProblemRows() {}
 

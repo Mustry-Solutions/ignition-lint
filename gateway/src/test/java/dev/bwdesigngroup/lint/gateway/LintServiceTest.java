@@ -1,0 +1,224 @@
+package dev.bwdesigngroup.lint.gateway;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.bwdesigngroup.lint.common.model.FileText;
+import dev.bwdesigngroup.lint.common.model.FixRequest;
+import dev.bwdesigngroup.lint.common.model.FixResult;
+import dev.bwdesigngroup.lint.common.model.LintRequest;
+import dev.bwdesigngroup.lint.common.model.LintResult;
+import dev.bwdesigngroup.lint.common.model.LinterStatus;
+import dev.bwdesigngroup.lint.common.model.ProjectFindings;
+import dev.bwdesigngroup.lint.gateway.linter.Linter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class LintServiceTest {
+    private static final String SCRIPT = "ignition/script-python/inventory/code.py";
+    private static final String DATA_PATH = "projects/Demo/" + SCRIPT;
+
+    @TempDir Path data;
+    private final FakeLinter linter = new FakeLinter();
+    private final List<String> notified = new CopyOnWriteArrayList<>();
+    private ScheduledExecutorService scheduler;
+    private LintService service;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        Path file = data.resolve(DATA_PATH);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "import os\n");
+        scheduler = Executors.newSingleThreadScheduledExecutor();
+        service =
+                new LintService(
+                        data,
+                        data.resolve("cache"),
+                        linter,
+                        new LinterStatus(true, "iglint 0.1.0", "linux-x64", "1.0.0", null),
+                        (project, revision) -> notified.add(project + "@" + revision),
+                        scheduler);
+    }
+
+    @AfterEach
+    void tearDown() {
+        scheduler.shutdownNow();
+    }
+
+    private static String report(String fingerprint, int row) {
+        return "[{\"code\":\"SCR102\",\"name\":\"unused-import\",\"severity\":\"warning\","
+                + "\"message\":\"`os` imported but unused\",\"filename\":\""
+                + DATA_PATH
+                + "\",\"location\":{\"row\":"
+                + row
+                + ",\"column\":8},\"end_location\":{\"row\":"
+                + row
+                + ",\"column\":10},\"node_path\":\"inventory\",\"fingerprint\":\""
+                + fingerprint
+                + "\",\"fix\":{\"applicability\":\"safe\",\"message\":\"Remove unused import\","
+                + "\"edits\":[{\"filename\":\""
+                + DATA_PATH
+                + "\",\"content\":\"\",\"location\":{\"row\":"
+                + row
+                + ",\"column\":1},\"end_location\":{\"row\":"
+                + (row + 1)
+                + ",\"column\":1}}]},\"url\":null}]";
+    }
+
+    @Test
+    void lintsAProjectOnceAndReportsUnchangedRevisions() {
+        linter.next(0, report("fp", 1), "");
+
+        ProjectFindings first = service.projectFindings("Demo", -1, false);
+        ProjectFindings again = service.projectFindings("Demo", first.revision(), false);
+
+        assertEquals(1, first.findings().size());
+        assertEquals("code.py", first.findings().get(0).dataKey());
+        assertEquals("import ".length(), first.findings().get(0).offset());
+        assertNull(again.findings());
+        assertEquals(first.revision(), again.revision());
+        assertEquals(1, linter.calls.size());
+        List<String> args = linter.calls.get(0);
+        assertTrue(args.containsAll(List.of("check", "--output-format", "json", "projects/Demo")));
+    }
+
+    @Test
+    void forceLintsAgain() {
+        linter.next(0, report("fp", 1), "");
+        linter.next(0, "[]", "");
+
+        long first = service.projectFindings("Demo", -1, false).revision();
+        ProjectFindings forced = service.projectFindings("Demo", first, true);
+
+        assertTrue(forced.revision() > first);
+        assertEquals(List.of(), forced.findings());
+    }
+
+    @Test
+    void aChangedProjectIsLintedAgainAndDesignersAreTold() throws Exception {
+        linter.next(0, report("fp", 1), "");
+        linter.next(0, "[]", "");
+        service.projectFindings("Demo", -1, false);
+
+        service.projectChanged("Demo");
+        CountDownLatch done = new CountDownLatch(1);
+        scheduler.schedule(
+                done::countDown, LintService.RECHECK_DELAY_MS + 200, TimeUnit.MILLISECONDS);
+        done.await(5, TimeUnit.SECONDS);
+
+        assertEquals(2, linter.calls.size());
+        assertEquals(1, notified.size());
+        assertTrue(notified.get(0).startsWith("Demo@"));
+    }
+
+    @Test
+    void configurationErrorsComeBackAsTheError() {
+        linter.next(2, "", "error: iglint.toml:3: unknown rule `FOO`\n");
+
+        ProjectFindings result = service.projectFindings("Demo", -1, false);
+
+        assertEquals("error: iglint.toml:3: unknown rule `FOO`", result.error());
+        assertEquals(List.of(), result.findings());
+    }
+
+    @Test
+    void unknownAndUnsafeProjectNamesAreRefused() {
+        assertEquals(
+                "project Nope does not exist on this gateway",
+                service.projectFindings("Nope", -1, false).error());
+        assertEquals("invalid project name", service.projectFindings("../x", -1, false).error());
+        assertTrue(linter.calls.isEmpty());
+    }
+
+    @Test
+    void unsavedTextIsLintedFromStandardInput() {
+        linter.next(0, report("fp", 2), "");
+
+        LintResult result =
+                service.lint(
+                        new LintRequest("Demo", List.of(new FileText(SCRIPT, "# a\nimport os\n"))));
+
+        assertNull(result.error());
+        LintResult.FileFindings file = result.files().get(0);
+        assertEquals(SCRIPT, file.file());
+        // row 2, column 8 of the unsaved text, not of the file on disk
+        assertEquals("# a\nimport ".length(), file.findings().get(0).offset());
+        assertEquals("# a\nimport os\n", linter.stdins.get(0));
+        assertTrue(linter.calls.get(0).containsAll(List.of("--stdin-filename", DATA_PATH)));
+    }
+
+    @Test
+    void pathsOutsideTheProjectAreRefused() {
+        LintResult result =
+                service.lint(new LintRequest("Demo", List.of(new FileText("../../etc/x.py", ""))));
+
+        assertNotNull(result.files().get(0).error());
+        assertTrue(linter.calls.isEmpty());
+    }
+
+    @Test
+    void oneFixIsComputedOnTheGivenText() {
+        linter.next(0, report("fp", 1), "");
+
+        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "import os\nx = 1\n", "fp"));
+
+        assertNull(result.error());
+        assertEquals("x = 1\n", result.text());
+        assertEquals(1, result.applied());
+    }
+
+    @Test
+    void aFindingThatIsGoneCannotBeFixed() {
+        linter.next(0, "[]", "");
+
+        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "x = 1\n", "fp"));
+
+        assertEquals("The finding is no longer there.", result.error());
+    }
+
+    @Test
+    void fixAllUsesTheLintersFix() {
+        linter.next(0, "x = 1\n", "Fixed 2 issues.\n");
+
+        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "import os\nx = 1\n", null));
+
+        assertEquals("x = 1\n", result.text());
+        assertEquals(2, result.applied());
+        assertTrue(linter.calls.get(0).contains("--fix"));
+    }
+
+    /** Answers runs in order with canned results and records what it was given. */
+    static final class FakeLinter implements Linter {
+        final List<List<String>> calls = new CopyOnWriteArrayList<>();
+        final List<String> stdins = new CopyOnWriteArrayList<>();
+        private final List<Result> results = new ArrayList<>();
+
+        void next(int exit, String stdout, String stderr) {
+            results.add(new Result(exit, stdout.getBytes(StandardCharsets.UTF_8), stderr, 5));
+        }
+
+        @Override
+        public synchronized Result run(List<String> args, byte[] stdin, Duration timeout) {
+            calls.add(List.copyOf(args));
+            if (stdin != null) {
+                stdins.add(new String(stdin, StandardCharsets.UTF_8));
+            }
+            return results.isEmpty() ? new Result(0, "[]".getBytes(), "", 1) : results.remove(0);
+        }
+    }
+}
