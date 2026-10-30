@@ -25,8 +25,8 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
@@ -40,6 +40,10 @@ import org.slf4j.LoggerFactory;
  * executor (the EDT in the Designer), and listeners run there.
  *
  * <p>Files are named by their path inside the project folder ({@link ResourceFile#projectPath()}).
+ *
+ * <p>After a save, overlays give way to the saved findings once the gateway has linted the project
+ * on a request made after that save. Saves are counted rather than timed, so the Designer's and the
+ * gateway's clocks never meet.
  */
 public final class LintClient {
     private static final Logger logger =
@@ -52,9 +56,19 @@ public final class LintClient {
                     .thenComparingInt(Finding::line)
                     .thenComparingInt(Finding::column);
 
+    /** Files per lint request; each file is one linter run on the gateway. */
+    static final int LINT_BATCH = 10;
+
+    /**
+     * How often an idle Designer asks for its project's findings. The gateway re-lints on changes
+     * only for projects a Designer used in its last 15 minutes, and the answer is a few bytes when
+     * nothing changed.
+     */
+    static final long KEEPALIVE_MINUTES = 5;
+
     private final String project;
     private final LintGateway gateway;
-    private final ExecutorService io;
+    private final ScheduledExecutorService io;
     private final Executor ui;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -64,22 +78,32 @@ public final class LintClient {
     private final Map<String, Overlay> overlays = new HashMap<>();
     private final Map<String, String> inFlight = new HashMap<>();
     private Set<String> hidden = Set.of();
-    private long savedMarker;
-    private String error;
+    /** Saves of the project in this Designer, and the save the saved findings reflect. */
+    private long saves;
+
+    private long settledSaves;
+    private String savedError;
+    private String lintError;
+    private final Map<String, String> fileErrors = new LinkedHashMap<>();
     private boolean fetching;
     private boolean fetchAgain;
+    private boolean fetchAgainForced;
     private List<Finding> effective;
     private boolean stopped;
 
-    /** Findings of one unsaved text of a file. */
-    private record Overlay(String text, List<Finding> findings, long lintedAt) {}
+    /**
+     * Findings of one unsaved text of a file.
+     *
+     * @param generation the number of saves when the text was sent
+     */
+    private record Overlay(String text, List<Finding> findings, long generation) {}
 
     public LintClient(String project, LintGateway gateway, Executor ui) {
         this.project = project;
         this.gateway = gateway;
         this.ui = ui;
         this.io =
-                Executors.newSingleThreadExecutor(
+                Executors.newSingleThreadScheduledExecutor(
                         r -> {
                             Thread t = new Thread(r, "IgnitionLint-client");
                             t.setDaemon(true);
@@ -104,6 +128,11 @@ public final class LintClient {
                             });
                 });
         refreshSaved(false);
+        io.scheduleWithFixedDelay(
+                () -> ui.execute(() -> refreshSaved(false)),
+                KEEPALIVE_MINUTES,
+                KEEPALIVE_MINUTES,
+                TimeUnit.MINUTES);
     }
 
     public void stop() {
@@ -126,12 +155,21 @@ public final class LintClient {
         return status;
     }
 
-    /** Why the last lint failed (a configuration error, the linter missing), or null. */
+    /**
+     * Why linting failed (a configuration error, the linter missing, a file it gave up on), or
+     * null.
+     */
     public String error() {
         if (status != null && !status.available()) {
             return status.reason();
         }
-        return error;
+        if (savedError != null) {
+            return savedError;
+        }
+        if (lintError != null) {
+            return lintError;
+        }
+        return fileErrors.isEmpty() ? null : fileErrors.values().iterator().next();
     }
 
     /** Whether a lint is running. */
@@ -194,10 +232,13 @@ public final class LintClient {
         }
         if (fetching) {
             fetchAgain = true;
+            fetchAgainForced |= force;
             return;
         }
         fetching = true;
         long known = force || saved == null ? -1 : saved.revision();
+        // a forced lint starts after every save made so far, so its answer reflects them
+        long settles = force ? saves : -1;
         changed();
         io.execute(
                 () -> {
@@ -214,14 +255,17 @@ public final class LintClient {
                     }
                     ProjectFindings r = result;
                     String f = failure;
-                    ui.execute(() -> applySaved(r, f));
+                    ui.execute(() -> applySaved(r, f, settles));
                 });
     }
 
-    private void applySaved(ProjectFindings result, String failure) {
+    private void applySaved(ProjectFindings result, String failure, long settles) {
         fetching = false;
         if (result != null) {
-            error = result.error();
+            savedError = result.error();
+            if (result.error() == null && settles > settledSaves) {
+                settledSaves = settles;
+            }
             if (result.findings() != null) {
                 saved = result;
                 savedByFile = byFile(result.findings());
@@ -238,11 +282,13 @@ public final class LintClient {
             }
             dropSettledOverlays();
         } else {
-            error = failure;
+            savedError = failure;
         }
         if (fetchAgain) {
+            boolean force = fetchAgainForced;
             fetchAgain = false;
-            refreshSaved(false);
+            fetchAgainForced = false;
+            refreshSaved(force);
         }
         changed();
     }
@@ -260,8 +306,8 @@ public final class LintClient {
 
     /** The project was saved; overlays give way once the gateway linted the saved files. */
     public void projectSaved() {
-        savedMarker = System.currentTimeMillis();
-        refreshSaved(false);
+        saves++;
+        refreshSaved(true);
     }
 
     /**
@@ -297,6 +343,9 @@ public final class LintClient {
                 dirty = true;
             }
         }
+        if (fileErrors.keySet().removeIf(file -> !unsaved.containsKey(file))) {
+            dirty = true;
+        }
         if (!toLint.isEmpty()) {
             lint(toLint);
         }
@@ -310,8 +359,9 @@ public final class LintClient {
         lint(Map.of(file, text));
     }
 
+    /** Whether the saved findings reflect every save made in this Designer. */
     private boolean settled() {
-        return saved != null && saved.checkedAt() >= savedMarker;
+        return saved != null && settledSaves >= saves;
     }
 
     private void dropSettledOverlays() {
@@ -319,18 +369,32 @@ public final class LintClient {
         if (!settled()) {
             return;
         }
-        overlays.entrySet().removeIf(e -> e.getValue().lintedAt() < savedMarker);
+        overlays.entrySet().removeIf(e -> e.getValue().generation() < settledSaves);
     }
 
+    /** Sends the texts in batches of {@link #LINT_BATCH}, so a big change never hits a limit. */
     private void lint(Map<String, String> files) {
         if (stopped) {
             return;
         }
         inFlight.putAll(files);
         changed();
+        List<Map.Entry<String, String>> all = new ArrayList<>(files.entrySet());
+        for (int from = 0; from < all.size(); from += LINT_BATCH) {
+            Map<String, String> batch = new LinkedHashMap<>();
+            for (Map.Entry<String, String> e :
+                    all.subList(from, Math.min(all.size(), from + LINT_BATCH))) {
+                batch.put(e.getKey(), e.getValue());
+            }
+            lintBatch(batch);
+        }
+    }
+
+    private void lintBatch(Map<String, String> files) {
         List<FileText> texts = new ArrayList<>();
         files.forEach((file, text) -> texts.add(new FileText(file, text)));
         String request = Wire.GSON.toJson(new LintRequest(project, texts));
+        long generation = saves;
         io.execute(
                 () -> {
                     LintResult result;
@@ -340,15 +404,12 @@ public final class LintClient {
                         result = new LintResult(List.of(), message(e));
                     }
                     LintResult r = result;
-                    long at = System.currentTimeMillis();
-                    ui.execute(() -> applyLint(files, r, at));
+                    ui.execute(() -> applyLint(files, r, generation));
                 });
     }
 
-    private void applyLint(Map<String, String> requested, LintResult result, long at) {
-        if (result.error() != null) {
-            error = result.error();
-        }
+    private void applyLint(Map<String, String> requested, LintResult result, long generation) {
+        lintError = result.error();
         Map<String, LintResult.FileFindings> byFile = new HashMap<>();
         if (result.files() != null) {
             for (LintResult.FileFindings f : result.files()) {
@@ -367,19 +428,23 @@ public final class LintClient {
                 continue;
             }
             if (f.error() != null) {
-                error = f.error();
+                // the saved findings stand in, placed in the current text, until the next lint
+                fileErrors.put(file, f.error());
+                overlays.remove(file);
                 continue;
             }
+            fileErrors.remove(file);
             List<Finding> sorted = new ArrayList<>(f.findings());
             sorted.sort(ORDER);
-            overlays.put(file, new Overlay(e.getValue(), List.copyOf(sorted), at));
+            overlays.put(file, new Overlay(e.getValue(), List.copyOf(sorted), generation));
         }
         changed();
     }
 
-    /** Asks the gateway for a fix, off the EDT. */
-    public CompletableFuture<FixResult> fix(String file, String text, String fingerprint) {
-        String request = Wire.GSON.toJson(new FixRequest(project, file, text, fingerprint));
+    /** Asks the gateway to fix findings in a file's text, off the EDT. */
+    public CompletableFuture<FixResult> fix(
+            String file, String text, List<FixRequest.Target> targets) {
+        String request = Wire.GSON.toJson(new FixRequest(project, file, text, targets));
         return CompletableFuture.supplyAsync(
                 () -> {
                     try {

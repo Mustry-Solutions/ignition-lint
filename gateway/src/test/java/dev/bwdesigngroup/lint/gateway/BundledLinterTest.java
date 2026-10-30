@@ -108,7 +108,16 @@ class BundledLinterTest {
                         .filter(f -> f.code().equals("SCR102"))
                         .toList();
         FixResult fixed =
-                service.fix(new FixRequest("LintDemo", SCRIPT, text, unused.get(0).fingerprint()));
+                service.fix(
+                        new FixRequest(
+                                "LintDemo",
+                                SCRIPT,
+                                text,
+                                List.of(
+                                        new FixRequest.Target(
+                                                unused.get(0).fingerprint(),
+                                                unused.get(0).line(),
+                                                unused.get(0).column()))));
 
         assertEquals(2, unused.size());
         assertNull(fixed.error());

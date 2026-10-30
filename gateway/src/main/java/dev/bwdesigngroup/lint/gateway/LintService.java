@@ -32,8 +32,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,8 +43,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The saved findings of a project are cached with a revision. When any project changes on the
  * gateway (a Designer saves, a scan picks up files), every cached project is marked stale, since
- * the linter checks references across the whole workspace; projects a Designer asked for in the
- * last {@link #ACTIVE_WINDOW} are linted again shortly after and their Designers are told.
+ * the linter checks references across the whole workspace; projects a Designer used in the last
+ * {@link #ACTIVE_WINDOW} are linted again shortly after. Every completed lint tells the Designers,
+ * whichever request started it. A lint never runs under a project's state lock, so project events
+ * never wait for one.
  *
  * <p>The linter's configuration ({@code iglint.toml} and the files listed in {@link #CONFIG_FILES},
  * in the project folder or any folder above it up to the data folder) is not a project resource, so
@@ -74,7 +76,6 @@ public final class LintService {
     static final long CONFIG_POLL_MS = 3000;
 
     private static final Pattern RULE = Pattern.compile("[A-Za-z][A-Za-z0-9-]{0,63}");
-    private static final Pattern FIXED = Pattern.compile("Fixed (\\d+) (?:issue|error|finding)");
 
     /** Tells Designers that a project's saved findings changed. */
     public interface Notifier {
@@ -88,17 +89,26 @@ public final class LintService {
     private final Notifier notifier;
     private final ScheduledExecutorService scheduler;
     private final int threads;
-    private final AtomicLong revisions = new AtomicLong();
+    /** Seeded with the clock, so a revision a Designer holds is not reused after a restart. */
+    private final AtomicLong revisions = new AtomicLong(System.currentTimeMillis());
+
     private final Map<String, State> states = new ConcurrentHashMap<>();
     private final Map<String, String> ruleDocs = new ConcurrentHashMap<>();
 
-    /** The cached findings of one project. */
+    /** The cached findings of one project; fields are guarded by the state's monitor. */
     private static final class State {
+        /** Held while the project is linted: one lint of a project at a time. */
+        final ReentrantLock linting = new ReentrantLock();
+
         ProjectFindings current;
         boolean stale = true;
         String configStamp;
         long lastRequested;
         ScheduledFuture<?> recheck;
+
+        boolean isFresh(String stamp) {
+            return current != null && !stale && stamp.equals(configStamp);
+        }
     }
 
     /**
@@ -134,18 +144,8 @@ public final class LintService {
         if (problem != null) {
             return ProjectFindings.failed(project, 0, problem);
         }
-        State state = states.computeIfAbsent(project, p -> new State());
-        String stamp = configStamp(project);
-        ProjectFindings result;
-        synchronized (state) {
-            state.lastRequested = System.currentTimeMillis();
-            if (state.current == null || state.stale || force || !stamp.equals(state.configStamp)) {
-                state.current = check(project);
-                state.stale = false;
-                state.configStamp = stamp;
-            }
-            result = state.current;
-        }
+        State state = touch(project);
+        ProjectFindings result = currentOrLint(project, state, force);
         if (result.revision() == knownRevision && result.error() == null) {
             return new ProjectFindings(
                     project,
@@ -154,6 +154,53 @@ public final class LintService {
                     result.durationMs(),
                     null,
                     null);
+        }
+        return result;
+    }
+
+    /** The project's state, marked as used by a Designer now. */
+    private State touch(String project) {
+        State state = states.computeIfAbsent(project, p -> new State());
+        synchronized (state) {
+            state.lastRequested = System.currentTimeMillis();
+        }
+        return state;
+    }
+
+    /**
+     * The project's findings, linted first when they are stale, its configuration changed or {@code
+     * force} is set. Changes that arrive during a lint mark the project stale again, so the next
+     * request lints the newer files.
+     */
+    private ProjectFindings currentOrLint(String project, State state, boolean force) {
+        String stamp = configStamp(project);
+        synchronized (state) {
+            if (!force && state.isFresh(stamp)) {
+                return state.current;
+            }
+        }
+        ProjectFindings result;
+        state.linting.lock();
+        try {
+            synchronized (state) {
+                // another request may have linted it while this one waited
+                if (!force && state.isFresh(stamp)) {
+                    return state.current;
+                }
+                state.stale = false;
+                state.configStamp = stamp;
+            }
+            result = check(project);
+            synchronized (state) {
+                state.current = result;
+            }
+        } finally {
+            state.linting.unlock();
+        }
+        try {
+            notifier.findingsChanged(project, result.revision());
+        } catch (Exception e) {
+            logger.debug("Could not notify Designers about {}", project, e);
         }
         return result;
     }
@@ -202,22 +249,11 @@ public final class LintService {
         if (state == null) {
             return;
         }
-        ProjectFindings result;
         synchronized (state) {
             state.recheck = null;
-            if (!state.stale) {
-                return;
-            }
-            state.configStamp = configStamp(project);
-            result = check(project);
-            state.current = result;
-            state.stale = false;
         }
-        try {
-            notifier.findingsChanged(project, result.revision());
-        } catch (Exception e) {
-            logger.debug("Could not notify Designers about {}", project, e);
-        }
+        // linted (and notified) already when a request got there first
+        currentOrLint(project, state, false);
     }
 
     /** Looks for configuration changes every {@link #CONFIG_POLL_MS}, until the scheduler stops. */
@@ -357,6 +393,7 @@ public final class LintService {
         if (request.files().size() > MAX_FILES) {
             return new LintResult(List.of(), "at most " + MAX_FILES + " files per request");
         }
+        touch(request.project());
         List<LintResult.FileFindings> out = new ArrayList<>();
         for (FileText file : request.files()) {
             out.add(lintFile(request.project(), file));
@@ -397,8 +434,8 @@ public final class LintService {
     }
 
     /**
-     * Fixes one finding (by fingerprint) or every safe fix of a file, in the Designer's text. The
-     * fix is computed again on that text, so it is the fix the linter makes now.
+     * Fixes findings in the Designer's text, one after another. Each fix is computed again on the
+     * text the previous fixes left, so it is the fix the linter makes now.
      */
     public FixResult fix(FixRequest request) {
         if (request == null) {
@@ -416,50 +453,66 @@ public final class LintService {
         if (text.length() > MAX_FILE_CHARS) {
             return new FixResult(null, 0, "file too large to fix");
         }
-        try {
-            return request.fingerprint() == null
-                    ? fixAll(resource.dataPath(), text)
-                    : fixOne(resource.dataPath(), text, request.fingerprint());
-        } catch (LintException e) {
-            return new FixResult(null, 0, e.getMessage());
+        if (request.targets() == null || request.targets().isEmpty()) {
+            return new FixResult(null, 0, "nothing to fix");
         }
+        if (request.targets().size() > MAX_FILES) {
+            return new FixResult(null, 0, "at most " + MAX_FILES + " fixes per request");
+        }
+        touch(request.project());
+        String dataPath = resource.dataPath();
+        String current = text;
+        int applied = 0;
+        String failure = null;
+        try {
+            for (FixRequest.Target target : request.targets()) {
+                Diagnostic d = nearest(lintText(dataPath, current), dataPath, target);
+                if (d == null) {
+                    failure = "The finding is no longer there.";
+                } else if (d.fix() == null || "display-only".equals(d.fix().applicability())) {
+                    failure = "This finding has no automatic fix.";
+                } else {
+                    try {
+                        current = FixEdits.apply(current, dataPath, d.fix());
+                        applied++;
+                    } catch (IllegalArgumentException e) {
+                        failure = "The fix cannot be applied here: " + e.getMessage();
+                    }
+                }
+            }
+        } catch (LintException e) {
+            failure = e.getMessage();
+        }
+        return applied == 0
+                ? new FixResult(null, 0, failure)
+                : new FixResult(current, applied, null);
     }
 
-    private FixResult fixOne(String dataPath, String text, String fingerprint)
-            throws LintException {
-        for (Diagnostic d : lintText(dataPath, text)) {
-            if (!fingerprint.equals(d.fingerprint())) {
+    /**
+     * The finding a target names: its fingerprint, and of several with that fingerprint the one
+     * nearest the target's position.
+     */
+    static Diagnostic nearest(List<Diagnostic> diagnostics, String dataPath, FixRequest.Target t) {
+        Diagnostic best = null;
+        long bestDistance = Long.MAX_VALUE;
+        for (Diagnostic d : diagnostics) {
+            if (t.fingerprint() == null
+                    || !t.fingerprint().equals(d.fingerprint())
+                    || !dataPath.equals(Findings.normalize(d.filename()))) {
                 continue;
             }
-            if (d.fix() == null || "display-only".equals(d.fix().applicability())) {
-                return new FixResult(null, 0, "This finding has no automatic fix.");
+            long distance = 0;
+            if (t.line() > 0 && d.location() != null) {
+                distance =
+                        Math.abs((long) d.location().row() - t.line()) * 1_000_000L
+                                + Math.abs((long) d.location().column() - Math.max(1, t.column()));
             }
-            try {
-                return new FixResult(FixEdits.apply(text, dataPath, d.fix()), 1, null);
-            } catch (IllegalArgumentException e) {
-                return new FixResult(null, 0, "The fix cannot be applied here: " + e.getMessage());
+            if (distance < bestDistance) {
+                best = d;
+                bestDistance = distance;
             }
         }
-        return new FixResult(null, 0, "The finding is no longer there.");
-    }
-
-    private FixResult fixAll(String dataPath, String text) throws LintException {
-        List<String> args = baseArgs();
-        args.add("--fix");
-        args.add("--stdin-filename");
-        args.add(dataPath);
-        Linter.Result run = runLinter(args, text);
-        String failure = failure(run);
-        if (failure != null) {
-            throw new LintException(failure);
-        }
-        String fixed = new String(run.stdout(), StandardCharsets.UTF_8);
-        if (fixed.equals(text)) {
-            return new FixResult(null, 0, null);
-        }
-        Matcher m = FIXED.matcher(run.stderr());
-        int applied = m.find() ? Integer.parseInt(m.group(1)) : 1;
-        return new FixResult(fixed, applied, null);
+        return best;
     }
 
     /** The rule's documentation as Markdown, or null for an unknown rule. */

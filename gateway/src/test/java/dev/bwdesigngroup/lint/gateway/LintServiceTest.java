@@ -122,8 +122,9 @@ class LintServiceTest {
         done.await(5, TimeUnit.SECONDS);
 
         assertEquals(2, linter.calls.size());
-        assertEquals(1, notified.size());
-        assertTrue(notified.get(0).startsWith("Demo@"));
+        // the first lint and the re-lint after the change
+        assertEquals(2, notified.size());
+        assertTrue(notified.get(1).startsWith("Demo@"));
     }
 
     @Test
@@ -153,7 +154,7 @@ class LintServiceTest {
         done.await(5, TimeUnit.SECONDS);
 
         assertEquals(2, linter.calls.size());
-        assertEquals(1, notified.size());
+        assertEquals(2, notified.size());
     }
 
     @Test
@@ -215,7 +216,13 @@ class LintServiceTest {
     void oneFixIsComputedOnTheGivenText() {
         linter.next(0, report("fp", 1), "");
 
-        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "import os\nx = 1\n", "fp"));
+        FixResult result =
+                service.fix(
+                        new FixRequest(
+                                "Demo",
+                                SCRIPT,
+                                "import os\nx = 1\n",
+                                List.of(new FixRequest.Target("fp", 1, 8))));
 
         assertNull(result.error());
         assertEquals("x = 1\n", result.text());
@@ -226,20 +233,85 @@ class LintServiceTest {
     void aFindingThatIsGoneCannotBeFixed() {
         linter.next(0, "[]", "");
 
-        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "x = 1\n", "fp"));
+        FixResult result =
+                service.fix(
+                        new FixRequest(
+                                "Demo",
+                                SCRIPT,
+                                "x = 1\n",
+                                List.of(new FixRequest.Target("fp", 1, 1))));
 
         assertEquals("The finding is no longer there.", result.error());
     }
 
     @Test
-    void fixAllUsesTheLintersFix() {
-        linter.next(0, "x = 1\n", "Fixed 2 issues.\n");
+    void ofIdenticalFindingsTheOneAtThePositionIsFixed() {
+        String first = report("fp", 1);
+        String second = report("fp", 2);
+        linter.next(0, "[" + inner(first) + "," + inner(second) + "]", "");
 
-        FixResult result = service.fix(new FixRequest("Demo", SCRIPT, "import os\nx = 1\n", null));
+        FixResult result =
+                service.fix(
+                        new FixRequest(
+                                "Demo",
+                                SCRIPT,
+                                "import os\nimport os  # two\nx = 1\n",
+                                List.of(new FixRequest.Target("fp", 2, 8))));
 
-        assertEquals("x = 1\n", result.text());
+        assertEquals(1, result.applied());
+        assertEquals("import os\nx = 1\n", result.text());
+    }
+
+    private static String inner(String array) {
+        return array.substring(1, array.length() - 1);
+    }
+
+    @Test
+    void severalFixesApplyInTurnOnTheTextTheyLeave() {
+        linter.next(0, report("a", 1), "");
+        linter.next(0, report("b", 1), "");
+
+        FixResult result =
+                service.fix(
+                        new FixRequest(
+                                "Demo",
+                                SCRIPT,
+                                "import os\nimport re\nx = 1\n",
+                                List.of(
+                                        new FixRequest.Target("a", 1, 8),
+                                        new FixRequest.Target("b", 1, 8))));
+
         assertEquals(2, result.applied());
-        assertTrue(linter.calls.get(0).contains("--fix"));
+        assertEquals("x = 1\n", result.text());
+        assertEquals("import re\nx = 1\n", linter.stdins.get(1));
+    }
+
+    @Test
+    void projectEventsDoNotWaitForARunningLint() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        linter.blockNext(running, release);
+        Thread request = new Thread(() -> service.projectFindings("Demo", -1, false));
+        request.start();
+        assertTrue(running.await(5, TimeUnit.SECONDS));
+
+        long start = System.nanoTime();
+        service.projectChanged("Demo");
+        service.checkConfiguration();
+        long tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        release.countDown();
+        request.join(5_000);
+        assertTrue(tookMs < 1_000, "project events waited " + tookMs + " ms");
+    }
+
+    @Test
+    void revisionsDoNotStartOverWhenTheGatewayRestarts() {
+        linter.next(0, "[]", "");
+
+        long revision = service.projectFindings("Demo", -1, false).revision();
+
+        assertTrue(revision > 1_000_000_000_000L, "revision " + revision);
     }
 
     /** Answers runs in order with canned results and records what it was given. */
@@ -247,13 +319,33 @@ class LintServiceTest {
         final List<List<String>> calls = new CopyOnWriteArrayList<>();
         final List<String> stdins = new CopyOnWriteArrayList<>();
         private final List<Result> results = new ArrayList<>();
+        private CountDownLatch running;
+        private CountDownLatch release;
 
         void next(int exit, String stdout, String stderr) {
             results.add(new Result(exit, stdout.getBytes(StandardCharsets.UTF_8), stderr, 5));
         }
 
+        /** The next run tells {@code running} it started and waits for {@code release}. */
+        void blockNext(CountDownLatch running, CountDownLatch release) {
+            this.running = running;
+            this.release = release;
+        }
+
         @Override
-        public synchronized Result run(List<String> args, byte[] stdin, Duration timeout) {
+        public Result run(List<String> args, byte[] stdin, Duration timeout)
+                throws InterruptedException {
+            CountDownLatch r = running;
+            CountDownLatch g = release;
+            running = null;
+            if (r != null) {
+                r.countDown();
+                g.await(10, TimeUnit.SECONDS);
+            }
+            return answer(args, stdin);
+        }
+
+        private synchronized Result answer(List<String> args, byte[] stdin) {
             calls.add(List.copyOf(args));
             if (stdin != null) {
                 stdins.add(new String(stdin, StandardCharsets.UTF_8));

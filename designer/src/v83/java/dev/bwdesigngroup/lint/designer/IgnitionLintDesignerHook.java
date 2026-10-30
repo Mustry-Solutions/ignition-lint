@@ -119,10 +119,14 @@ public class IgnitionLintDesignerHook extends AbstractDesignerModuleHook {
     @Override
     public void notifyProjectSaveDone() {
         super.notifyProjectSaveDone();
-        if (client != null) {
-            client.projectSaved();
-            sync.request();
-        }
+        // The Designer calls this off the EDT; the client and the sync live on it.
+        SwingUtilities.invokeLater(
+                () -> {
+                    if (client != null) {
+                        client.projectSaved();
+                        sync.request();
+                    }
+                });
     }
 
     @Override

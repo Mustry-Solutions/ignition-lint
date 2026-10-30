@@ -35,6 +35,56 @@ class FixerTest {
     }
 
     @Test
+    void aLineContinuedWithABackslashCannotTakeAComment() {
+        assertNull(Fixer.withSuppression("x = 1 + \\\n    y\n", 1, "SCR101"));
+    }
+
+    @Test
+    void aLineThatOpensATripleQuotedStringCannotTakeAComment() {
+        assertNull(Fixer.withSuppression("q = \"\"\"SELECT a\nFROM t\"\"\"\n", 1, "SEC001"));
+    }
+
+    @Test
+    void theLineThatClosesAStringCanTakeOne() {
+        assertEquals(
+                "q = \"\"\"SELECT a\nFROM t\"\"\".format(x)  # iglint: ignore[SEC001]\n",
+                Fixer.withSuppression("q = \"\"\"SELECT a\nFROM t\"\"\".format(x)\n", 2, "SEC001"));
+    }
+
+    @Test
+    void aLineInsideBracketsCanTakeOne() {
+        assertEquals(
+                "f(a,  # iglint: ignore[SCR101]\n  b)\n",
+                Fixer.withSuppression("f(a,\n  b)\n", 1, "SCR101"));
+    }
+
+    @Test
+    void aHashInAStringIsNotAComment() {
+        assertEquals(
+                "x = \"# iglint: ignore[A1]\"  # iglint: ignore[SCR101]\n",
+                Fixer.withSuppression("x = \"# iglint: ignore[A1]\"\n", 1, "SCR101"));
+    }
+
+    @Test
+    void anotherCommentKeepsItsPlaceBehindTheSuppression() {
+        assertEquals(
+                "x = 1  # iglint: ignore[SCR103]  # keep for later\n",
+                Fixer.withSuppression("x = 1  # keep for later\n", 1, "SCR103"));
+    }
+
+    @Test
+    void aBareIgnoreAlreadySuppressesEverything() {
+        String text = "x = y  # iglint: ignore\n";
+
+        assertEquals(text, Fixer.withSuppression(text, 1, "SCR101"));
+    }
+
+    @Test
+    void anIgnoreFileCommentIsLeftAlone() {
+        assertNull(Fixer.withSuppression("# iglint: ignore-file[SCR102]\n", 1, "SCR101"));
+    }
+
+    @Test
     void aLineThatDoesNotExistIsNull() {
         assertNull(Fixer.withSuppression("x\n", 5, "SCR101"));
     }

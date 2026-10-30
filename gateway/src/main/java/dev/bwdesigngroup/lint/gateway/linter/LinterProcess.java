@@ -13,8 +13,9 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
- * {@link Linter} as a child process. At most {@code maxParallel} runs at a time, so a burst of
- * Designer requests queues instead of starving the gateway.
+ * {@link Linter} as a child process. At most {@code maxParallel} runs at a time (at least two, so a
+ * project check never holds up the lint of the file a user is typing in), so a burst of Designer
+ * requests queues instead of starving the gateway.
  */
 public final class LinterProcess implements Linter {
     private final Path executable;
@@ -24,7 +25,7 @@ public final class LinterProcess implements Linter {
     public LinterProcess(Path executable, Path workingDir, int maxParallel) {
         this.executable = executable;
         this.workingDir = workingDir;
-        this.permits = new Semaphore(Math.max(1, maxParallel), true);
+        this.permits = new Semaphore(Math.max(2, maxParallel), true);
     }
 
     public Path executable() {
@@ -64,20 +65,35 @@ public final class LinterProcess implements Linter {
         Drain err = new Drain(process.getErrorStream(), "stderr");
         out.start();
         err.start();
-        try (OutputStream in = process.getOutputStream()) {
-            if (stdin != null) {
-                in.write(stdin);
+        // On its own thread, so a linter that stops reading is still bounded by the deadline.
+        Thread feed =
+                new Thread(
+                        () -> {
+                            try (OutputStream in = process.getOutputStream()) {
+                                if (stdin != null) {
+                                    in.write(stdin);
+                                }
+                            } catch (IOException e) {
+                                // The linter exited before reading all of its input; its exit
+                                // code tells why.
+                            }
+                        },
+                        "IgnitionLint-linter-stdin");
+        feed.setDaemon(true);
+        feed.start();
+        try {
+            long remaining = deadline - System.nanoTime();
+            if (!process.waitFor(Math.max(0, remaining), TimeUnit.NANOSECONDS)) {
+                throw new IOException(
+                        "the linter did not finish within "
+                                + TimeUnit.NANOSECONDS.toSeconds(deadline - start)
+                                + " s");
             }
-        } catch (IOException e) {
-            // The linter exited before reading all of its input; its exit code tells why.
-        }
-        long remaining = deadline - System.nanoTime();
-        if (!process.waitFor(Math.max(0, remaining), TimeUnit.NANOSECONDS)) {
-            process.destroyForcibly();
-            throw new IOException(
-                    "the linter did not finish within "
-                            + TimeUnit.NANOSECONDS.toSeconds(deadline - start)
-                            + " s");
+        } finally {
+            // a timeout, or the gateway stopping the thread: never leave the process behind
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
         }
         out.join(5_000);
         err.join(5_000);

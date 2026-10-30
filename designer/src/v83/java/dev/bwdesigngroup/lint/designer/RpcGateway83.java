@@ -11,7 +11,9 @@ import java.util.function.Function;
 
 /** {@link LintGateway} on the 8.3 client API: typed RPC and string push notifications. */
 final class RpcGateway83 implements LintGateway {
-    private static final int TIMEOUT_MS = 120_000;
+    /** Longer than the gateway's own limit on a project check (3 minutes). */
+    private static final int TIMEOUT_MS = 240_000;
+
     private Listener listener;
 
     private IgnitionLintRpc rpc() {

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Places findings computed on one text in the text an editor shows now. */
-final class Placement {
+public final class Placement {
 
     /** A finding placed in the editor's current text. */
     record Placed(Finding finding, int start, int end) {}
@@ -42,6 +42,15 @@ final class Placement {
             }
         }
         return out;
+    }
+
+    /**
+     * Where a finding computed on {@code linted} starts in {@code now}, or -1 when the edits since
+     * removed it.
+     */
+    public static int locate(Finding f, String linted, String now) {
+        List<Placed> placed = byShift(List.of(f), linted, now);
+        return placed.isEmpty() ? -1 : placed.get(0).start();
     }
 
     /** For an editor that shows the linted code in another wrapping: by aligned lines. */

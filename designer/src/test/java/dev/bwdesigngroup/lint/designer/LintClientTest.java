@@ -95,6 +95,60 @@ class LintClientTest {
     }
 
     @Test
+    void aSaveAsksForALintThatStartsAfterIt() throws Exception {
+        client.projectSaved();
+        client.drain();
+
+        assertTrue(gateway.lastForce);
+    }
+
+    @Test
+    void overlaysStayWhileTheSavedFindingsPredateTheSave() throws Exception {
+        gateway.lintAnswer = List.of();
+        client.sync(Map.of(AUDIT, "fixed"), f -> false);
+        client.drain();
+        gateway.failNext = "timed out";
+
+        client.projectSaved();
+        client.drain();
+        client.sync(Map.of(), f -> false);
+
+        assertEquals("fixed", client.lintedText(AUDIT));
+    }
+
+    @Test
+    void manyUnsavedFilesAreSentInBatches() throws Exception {
+        Map<String, String> unsaved = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < 25; i++) {
+            unsaved.put("ignition/script-python/m" + i + "/code.py", "x = " + i);
+        }
+
+        client.sync(unsaved, f -> false);
+        client.drain();
+
+        assertEquals(3, gateway.lintRequests.size());
+        for (LintRequest r : gateway.lintRequests) {
+            assertTrue(r.files().size() <= LintClient.LINT_BATCH);
+        }
+        assertEquals("x = 24", client.lintedText("ignition/script-python/m24/code.py"));
+    }
+
+    @Test
+    void aFileErrorClearsWhenTheFileLintsAgain() throws Exception {
+        gateway.fileError = "the linter is busy; try again";
+        client.sync(Map.of(AUDIT, "a"), f -> false);
+        client.drain();
+        assertEquals("the linter is busy; try again", client.error());
+
+        gateway.fileError = null;
+        client.sync(Map.of(AUDIT, "b"), f -> false);
+        client.drain();
+
+        assertNull(client.error());
+        assertEquals("b", client.lintedText(AUDIT));
+    }
+
+    @Test
     void deletedResourcesAreHidden() {
         client.sync(Map.of(), FILES::equals);
 
@@ -137,6 +191,9 @@ class LintClientTest {
         List<Finding> lintAnswer = List.of();
         long revision = 1;
         String error;
+        String failNext;
+        String fileError;
+        boolean lastForce;
         int projectCalls;
         final List<LintRequest> lintRequests = new CopyOnWriteArrayList<>();
         Consumer<String> push;
@@ -149,6 +206,12 @@ class LintClientTest {
         @Override
         public String projectFindings(String project, long knownRevision, boolean force) {
             projectCalls++;
+            lastForce = force;
+            if (failNext != null) {
+                String message = failNext;
+                failNext = null;
+                throw new IllegalStateException(message);
+            }
             if (knownRevision == revision && !force && error == null) {
                 return Wire.GSON.toJson(
                         new ProjectFindings(project, revision, now(), 1, null, null));
@@ -166,7 +229,9 @@ class LintClientTest {
                             f ->
                                     files.add(
                                             new LintResult.FileFindings(
-                                                    f.file(), lintAnswer, null)));
+                                                    f.file(),
+                                                    fileError == null ? lintAnswer : List.of(),
+                                                    fileError)));
             return Wire.GSON.toJson(new LintResult(files, null));
         }
 

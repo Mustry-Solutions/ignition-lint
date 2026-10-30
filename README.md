@@ -101,7 +101,7 @@ curl -s -H "X-Ignition-API-Token: $TOKEN" \
 ```json
 {
   "project": "LintDemo",
-  "revision": 1,
+  "revision": 1793314837512,
   "checkedAt": 1793314837689,
   "durationMs": 155,
   "findings": [
@@ -161,9 +161,10 @@ see `CLAUDE.md`.
   holds. Apply the dialog's changes and they appear after a short pause.
 - **There is no Fix all button.** It shows only while a shown finding has a safe fix. Single fixes marked "may
   change behavior" are still available on each row; see Configuration for making them safe. The
-  linter judges a fix against every project on the gateway, so code it cannot see into in any
-  project (a third-party Perspective component, for one) keeps fixes elsewhere unsafe too. The
-  fix's tooltip says which code.
+  linter judges a fix against every project on the gateway, so anything it cannot read in any
+  project keeps fixes everywhere unsafe: a third-party Perspective component, or the Vision client
+  tags file (`com.inductiveautomation.vision/client-tags/data.bin`) a Designer save adds to every
+  project while Vision is installed. The fix's tooltip gives the reason.
 - **REST answers 401 or 403.** 401: no or unknown token. 403: the token's security levels are not
   in the gateway's read permissions.
 
