@@ -1,0 +1,1 @@
+# ignition.modules.ignition-lint
