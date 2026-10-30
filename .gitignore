@@ -1,0 +1,64 @@
+# Gradle build outputs
+build/
+**/build/
+bin/
+**/bin/
+dist/
+**/dist/
+out/
+
+# Gradle
+.gradle/
+.gradle-test-results/
+.gradle-daemon/
+gradle.properties
+
+# Temporary files
+tmp_*
+temp/
+tmp/
+
+# Backup files from claude
+.bak
+.bak*
+
+# IDE files
+.idea/
+.project
+.classpath
+.settings/
+**/.project
+**/.classpath
+**/.settings/
+
+# Node/NPM
+node_modules/
+**/node_modules/
+
+# Python
+*.py[cod]
+__pycache__/
+.pytest_cache/
+
+# Environment & System files
+.env
+!docker/.env
+.DS_Store
+
+# Ignition content
+.resources
+conversion-report.txt
+
+# Docusaurus
+.docusaurus/
+
+# Local verification artifacts
+.testing/
+.playwright-mcp/
+
+# Failure artifacts from the integration-test workflow
+ci-artifacts/
+
+# CI-staged projects for the compose overlays
+docker/ci-projects/
+docker/projects-runtime/

@@ -1,0 +1,46 @@
+# Dev stack: an Ignition 8.3.9 gateway with the module and the LintDemo example project, behind
+# the shared Traefik proxy (github.com/design-group/traefik-proxy) at
+# https://ignition-lint.localtest.me. From this folder:
+#
+#   docker compose up -d                      # signed build/Ignition-Lint.modl
+#   docker compose -f docker-compose.yaml -f docker-compose.unsigned.yaml up -d
+#                                             # unsigned build instead
+#
+# ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust a self-signed build on first boot (mixed-case
+# module ids need 8.3.8+). After each `./gradlew build`, `docker compose restart gateway` loads
+# the new modl.
+#
+# examples/projects is mounted as the gateway's whole data/projects folder, so LintDemo is live
+# and Designer saves land in the repository. Mounting a single project instead makes Docker create
+# data/projects as root, and the gateway (a non-root user) then fails on data/projects/.resources.
+services:
+  gateway:
+    image: inductiveautomation/ignition:8.3.9
+    platform: linux/amd64
+    environment:
+      IGNITION_EDITION: "standard"
+      DISABLE_QUICKSTART: "true"
+      ACCEPT_IGNITION_EULA: "Y"
+      GATEWAY_ADMIN_USERNAME: "admin"
+      GATEWAY_ADMIN_PASSWORD: "password"
+      ACCEPT_MODULE_LICENSES: "dev.bwdesigngroup.lint.IgnitionLint"
+      ACCEPT_MODULE_CERTS: "dev.bwdesigngroup.lint.IgnitionLint"
+    volumes:
+      - ../build/Ignition-Lint.modl:/usr/local/bin/ignition/user-lib/modules/Ignition-Lint.modl
+      - ../examples/projects:/usr/local/bin/ignition/data/projects
+    labels:
+      traefik.enable: "true"
+      traefik.hostname: "ignition-lint"
+    command: >
+      -n ignition-lint
+      --
+      gateway.useProxyForwardedHeader=true
+    networks:
+      - default
+      - proxy
+
+networks:
+  default:
+  proxy:
+    external: true
+    name: proxy

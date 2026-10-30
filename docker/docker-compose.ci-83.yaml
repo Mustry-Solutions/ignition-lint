@@ -1,0 +1,55 @@
+# CI overlay for the 8.3 integration lane. Used as:
+#   docker compose -f docker-compose.yaml -f docker-compose.ci-83.yaml up -d --wait
+#
+# Stock IA image (the bwdesigngroup/ignition-docker image is 8.1-only). The workflow signs the
+# modl with a throwaway self-signed cert and ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust it
+# at first boot. Mixed-case module ids are matched only from 8.3.8; the lane runs the base
+# compose's 8.3.9 pin.
+#
+# The gateway restores backups/gateway.gwbk on first boot. The backup holds the admin user
+# (admin / password), the "Ignition Lint CI" security level in the gateway's read permissions and
+# the `ci` API token the contract tests send. environment: !override drops the base compose's
+# GATEWAY_ADMIN_* variables: with them set, the image commissions the restored gateway again and
+# resets its read permissions, and the token is refused.
+#
+# volumes: !override drops the dev mounts. The projects mount covers the WHOLE data/projects
+# folder from a world-writable copy of examples/projects the workflow stages in
+# docker/projects-runtime (mounting a single project makes Docker create data/projects as root and
+# the gateway fails with AccessDeniedException).
+services:
+  gateway:
+    environment: !override
+      IGNITION_EDITION: "standard"
+      DISABLE_QUICKSTART: "true"
+      ACCEPT_IGNITION_EULA: "Y"
+      ACCEPT_MODULE_LICENSES: "dev.bwdesigngroup.lint.IgnitionLint"
+      ACCEPT_MODULE_CERTS: "dev.bwdesigngroup.lint.IgnitionLint"
+    command: >
+      -n ignition-lint-ci
+      -r /restore.gwbk
+    ports:
+      - "8088:8088"
+    networks:
+      default:
+        aliases: [gateway]
+      proxy:
+    labels:
+      traefik.enable: "false"
+    volumes: !override
+      - ../build/Ignition-Lint.modl:/usr/local/bin/ignition/user-lib/modules/Ignition-Lint.modl
+      - ./backups/gateway.gwbk:/restore.gwbk:ro
+      - ./projects-runtime:/usr/local/bin/ignition/data/projects
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8088/StatusPing | grep -q RUNNING"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 180s
+
+networks:
+  default:
+  # The dev compose declares `proxy` as external (managed by the host Traefik stack). On a GitHub
+  # Actions runner that network does not exist, so shadow it with a throwaway local network.
+  proxy:
+    external: false
+    name: proxy-ci
