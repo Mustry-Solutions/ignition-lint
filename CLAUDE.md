@@ -30,9 +30,8 @@ This file documents only what's specific to Ignition Lint.
 - **The CI overlay restores the seed backup** (`-r /restore.gwbk`) and replaces the base compose's
   environment without `GATEWAY_ADMIN_*`. With those set, the image commissions the restored
   gateway again and resets its read permissions, and the contract tests' token is refused.
-- **Mirror name.** The public mirror is `bw-design-group/ignition-ignition-lint`, the
-  `ignition-<short>` rule applied as is. `bw-design-group/ignition-lint` is the existing ign-lint
-  view linter, a different tool.
+- **Mirror name (owner decision).** The public mirror is `bw-design-group/ignition-lint-module`
+  rather than `ignition-<short>`: `bw-design-group/ignition-lint` is the linter itself.
 
 ## Build
 

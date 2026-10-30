@@ -9,7 +9,7 @@
 #         - 'v*.*.*'
 #
 # Run this manually from the Actions tab to mirror a specific ref to the public
-# ignition-ignition-lint repository.
+# ignition-lint-module repository.
 
 name: Mirror to Public Repository
 
@@ -46,7 +46,7 @@ jobs:
       source-org: 'bw-design-group'
       source-repo: 'ignition.modules.ignition-lint'
       target-org: 'bw-design-group'
-      target-repo: 'ignition-ignition-lint'
+      target-repo: 'ignition-lint-module'
       ref: ${{ inputs.ref }}
       squash-commits: true
       create-release: true

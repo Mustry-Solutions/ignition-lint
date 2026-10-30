@@ -21,14 +21,14 @@ jobs:
       artifact-name: ignition-lint-unsigned
       artifact-path: build/Ignition-Lint.unsigned.modl
 
-  # Release signed module on version tags
+  # Release signed module on stable version tags (e.g., v1.0.0)
   release:
     permissions:
       contents: write
       # Required so the auto-promote step in the reusable release workflow can
       # open a PR fallback when direct push to main is blocked by branch protection.
       pull-requests: write
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')
     name: Build and Create Release
     uses: bw-design-group/workflows/.github/workflows/release-ignition-module-multi-target.yaml@main
     with:
@@ -36,6 +36,34 @@ jobs:
       # 8.3 only (STANDARDS section 18, exception 1); see CLAUDE.md.
       ignition-targets: '["8.3"]'
       module-filename: "Ignition-Lint"
+      release-files:  |
+        LICENSE.txt
+    secrets:
+      SM_API_KEY: ${{ secrets.SM_API_KEY }}
+      SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
+      SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+      SM_CODE_SIGNING_CERT_FILE_B64: ${{ secrets.SM_CODE_SIGNING_CERT_FILE_B64 }}
+      SM_KEYPAIR_ALIAS: ${{ secrets.SM_KEYPAIR_ALIAS }}
+      SM_HOST: ${{ secrets.SM_HOST }}
+      REPOSITORY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Pre-release signed module on pre-release tags (e.g., v1.0.0-beta.1), marked as a
+  # GitHub pre-release.
+  prerelease:
+    permissions:
+      contents: write
+      # Required so the auto-promote step in the reusable release workflow can
+      # open a PR fallback when direct push to main is blocked by branch protection.
+      pull-requests: write
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-')
+    name: Build and Create Pre-release
+    uses: bw-design-group/workflows/.github/workflows/release-ignition-module-multi-target.yaml@main
+    with:
+      java-version: "17"
+      # 8.3 only (STANDARDS section 18, exception 1); see CLAUDE.md.
+      ignition-targets: '["8.3"]'
+      module-filename: "Ignition-Lint"
+      prerelease: true
       release-files:  |
         LICENSE.txt
     secrets:
