@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-10-30
+
 ### Added
 
 - Added the gateway lint engine, which runs the bundled iglint 0.1.0 on Linux x64 and arm64, macOS and Windows x64 gateways and re-lints a project shortly after it is saved or its `iglint.toml` changes.
