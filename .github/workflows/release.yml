@@ -227,6 +227,10 @@ jobs:
         with:
           distribution: zulu
           java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            editors/ignition/**/*.gradle.kts
+            editors/ignition/gradle/libs.versions.toml
       - uses: actions/download-artifact@v7
         with:
           name: archives
@@ -277,7 +281,13 @@ jobs:
           else
             args+=(-PsignModule=false)
           fi
-          ./gradlew build "${args[@]}" --no-daemon --stacktrace
+          # Retried: Inductive Automation's Nexus sometimes refuses connections
+          # from hosted runners.
+          for attempt in 1 2 3; do
+            ./gradlew build "${args[@]}" --no-daemon --stacktrace && exit 0
+            echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
+          done
+          exit 1
       - name: Name the module
         run: |
           # A tag names the version; a run started by hand on a branch uses the commit.
