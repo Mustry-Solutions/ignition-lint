@@ -280,7 +280,12 @@ jobs:
           ./gradlew build "${args[@]}" --no-daemon --stacktrace
       - name: Name the module
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          # A tag names the version; a run started by hand on a branch uses the commit.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="${GITHUB_SHA::12}"
+          fi
           mkdir -p dist
           if [[ "$SIGN" == true ]]; then
             unzip -l build/Ignition-Lint.modl | grep -q certificates.p7b || {
