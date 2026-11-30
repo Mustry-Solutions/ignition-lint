@@ -1,7 +1,6 @@
 # Ignition Lint
 
-Ignition Lint runs the [iglint](https://github.com/Mustry-Solutions/iglint) linter on the Ignition
-gateway and shows what it finds in the Designer, where you edit: underlined in the script editors,
+Ignition Lint runs the [iglint](../../README.md) linter on the Ignition gateway and shows what it finds in the Designer, where you edit: underlined in the script editors,
 listed in a Problems panel, counted in the status bar and badged in the Project Browser. Every
 finding takes you to the script, binding, event or component it is about, and the fixes the linter
 can make are one click away. Unsaved edits are linted as you work, so a problem shows up before
@@ -42,18 +41,27 @@ you save it.
 - Perspective is optional. Without it, scripts and other resources are still linted and go to
   their own editors.
 
-The module bundles iglint 0.1.0. Nothing is downloaded at runtime.
+A release of the module bundles the iglint binaries of the same release. A build from source
+bundles the iglint release pinned in `gradle/libs.versions.toml`. Nothing is downloaded at runtime.
 
 ## Installation
 
-From a release: download `Ignition-Lint-<version>-8.3.modl` from the GitHub release and install it
-from the gateway's Modules page. Release builds are signed with the BWC Inc certificate.
+From a release: download `Ignition-Lint-<version>.modl` from the
+[GitHub release](https://github.com/Mustry-Solutions/ignition-lint/releases) and install it from
+the gateway's Modules page. A release built without a signing certificate is named
+`Ignition-Lint-<version>.unsigned.modl`, and the gateway installs it only when started with
+`-Dignition.allowunsignedmodules=true`.
 
 From source:
 
 ```bash
 ./gradlew build      # build/Ignition-Lint.unsigned.modl, or the signed build with signModule=true
 ```
+
+The module id is `org.ignitionlint.IgnitionLint`. A build for another publisher sets its own id
+with `-PmoduleId=<id>` (or `moduleId` in `gradle.properties`). Gateways treat modules with
+different ids as different modules, so uninstall one build before installing a build with another
+id.
 
 ## Usage
 
@@ -170,19 +178,12 @@ see `CLAUDE.md`.
 
 ## Contributing
 
-Work on a branch and open a pull request against `main`. Commit subjects follow Conventional
-Commits, and user-facing changes add a line to `CHANGELOG.md` under `[Unreleased]`. Run
-`./gradlew spotlessCheck build` before pushing.
+See the repository's [CONTRIBUTING.md](../../CONTRIBUTING.md). For the module, user-facing changes
+add a line to `CHANGELOG.md` in this folder under `[Unreleased]`, and
+`./gradlew spotlessCheck build` passes before pushing.
 
 ## License
 
-MIT, see `LICENSE.txt`. The module bundles iglint, copyright Mustry Solutions and iglint
-contributors, licensed under MIT or Apache-2.0; its license and notice files ship inside the
-bundled archives. iglint is not affiliated with or endorsed by Inductive Automation.
-
-## Related projects
-
-- [iglint](https://github.com/Mustry-Solutions/iglint): the linter, its CLI, rules and editor
-  integrations
-- [Ignition Designer harness](https://github.com/bw-design-group/ignition-designer-harness): drives
-  a real Designer, used to verify this module's UI
+Licensed under MIT or Apache-2.0, like the rest of the repository (see `LICENSE-MIT`,
+`LICENSE-APACHE` and `NOTICE` at its root). Ignition Lint is not affiliated with or endorsed by
+Inductive Automation.

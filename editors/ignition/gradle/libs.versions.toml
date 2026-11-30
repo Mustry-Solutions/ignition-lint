@@ -8,7 +8,7 @@ modl-plugin = "0.5.0"
 slf4j = "2.0.9"
 junit = "5.10.2"
 mockito = "5.11.0"
-# The linter the gateway runs: release archives from github.com/Mustry-Solutions/iglint, checked
+# The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
 # against gateway/linter/iglint-<version>.sha256.
 iglint = "0.1.0"
 

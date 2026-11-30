@@ -117,7 +117,8 @@ ignitionModule {
   fileName.set("Ignition-Lint.modl")
   id.set(moduleId)
   moduleVersion.set(versionWithBuildId)
-  license.set("LICENSE.txt")
+  // The repository is MIT OR Apache-2.0; the gateway shows one license file at install.
+  license.set("../../LICENSE-MIT")
   moduleDescription.set(
       "Lints Ignition projects with iglint on the gateway and shows the findings where you work in the Designer: a Problems panel, marks in script editors and the Project Browser, go-to and auto-fix.")
   requiredIgnitionVersion.set(if (ignitionTarget == "8.1") "8.1.44" else "8.3.8")

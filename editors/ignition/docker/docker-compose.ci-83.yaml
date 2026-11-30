@@ -1,7 +1,7 @@
 # CI overlay for the 8.3 integration lane. Used as:
 #   docker compose -f docker-compose.yaml -f docker-compose.ci-83.yaml up -d --wait
 #
-# Stock IA image (the bwdesigngroup/ignition-docker image is 8.1-only). The workflow signs the
+# Stock IA image. The workflow signs the
 # modl with a throwaway self-signed cert and ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust it
 # at first boot. Mixed-case module ids are matched only from 8.3.8; the lane runs the base
 # compose's 8.3.9 pin.

@@ -10,6 +10,7 @@ byte-exact fixes, precise locations, no customer data) decide most reviews.
   automatically by rustup. The minimum supported version is `rust-version` in
   `Cargo.toml` (checked in CI).
 * Node.js 20+ for the VS Code extension (`editors/vscode`).
+* JDK 17 for the Ignition module (`editors/ignition`, built with its Gradle wrapper).
 * Docker and the `inductiveautomation/ignition:8.3.3` image only to record new
   oracle outputs or regenerate the stubs (see below). Everything else,
   including the oracle replay tests, runs without Docker.
@@ -51,6 +52,7 @@ workspaces full of such characters.
 | `crates/iglint_server` | Language server. |
 | `crates/iglint` | The binary: CLI, output formats, ign-lint compatible mode, rule docs generator. |
 | `editors/vscode` | VS Code extension. |
+| `editors/ignition` | Ignition module: runs the linter on the gateway and shows findings in the Designer (Gradle; see its `README.md`). |
 | `oracle/` | Differential tests against the parsers inside the Ignition image. |
 | `stubs-gen/` | Regenerates `crates/iglint_stubs` from a running gateway. |
 | `docs/rules/` | Rule reference, generated from the rule metadata. |
