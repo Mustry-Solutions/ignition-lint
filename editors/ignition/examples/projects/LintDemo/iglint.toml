@@ -1,0 +1,4 @@
+# The linter's settings for this project. Its scripts never read project files, so fixes the
+# linter holds back for that reason alone are safe here.
+[fix]
+assume-scripts-do-not-read-workspace-files = true

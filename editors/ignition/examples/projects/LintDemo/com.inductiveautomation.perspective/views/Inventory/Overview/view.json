@@ -1,0 +1,108 @@
+{
+  "custom": {
+    "unusedFlag": false
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "height": 480,
+      "width": 640
+    }
+  },
+  "root": {
+    "type": "ia.container.flex",
+    "meta": {
+      "name": "root"
+    },
+    "props": {
+      "direction": "column"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "meta": {
+          "name": "Clock"
+        },
+        "position": {
+          "basis": "32px"
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "dateFormat(now(1000), \"HH:mm:ss\")"
+              }
+            }
+          }
+        },
+        "props": {
+          "text": ""
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "meta": {
+          "name": "Total"
+        },
+        "position": {
+          "basis": "32px"
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "42"
+              },
+              "transforms": [
+                {
+                  "type": "script",
+                  "code": "\tif value > 0:\n\t\treturn value"
+                }
+              ]
+            }
+          }
+        },
+        "props": {
+          "text": ""
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "meta": {
+          "name": "Details"
+        },
+        "position": {
+          "basis": "40px"
+        },
+        "props": {
+          "text": "Details"
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": {
+              "type": "script",
+              "scope": "G",
+              "config": {
+                "script": "\tqty = 5\n\tsystem.perspective.openPopup(\"details\", \"Inventory/Detial\", params={\"item\": \"bolts\"})"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.image",
+        "meta": {
+          "name": "Logo"
+        },
+        "position": {
+          "basis": "64px"
+        },
+        "props": {
+          "source": "/system/images/Builtin/icons/48/preferences.png"
+        }
+      }
+    ]
+  }
+}

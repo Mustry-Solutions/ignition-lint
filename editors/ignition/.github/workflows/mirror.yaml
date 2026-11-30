@@ -1,0 +1,74 @@
+# Mirror this private repository to its public counterpart.
+#
+# Only the manual workflow_dispatch trigger is active, so each release crossing
+# into public is a deliberate choice. To mirror on every release tag, add:
+#
+#   on:
+#     push:
+#       tags:
+#         - 'v*.*.*'
+#
+# Run this manually from the Actions tab to mirror a specific ref to the public
+# ignition-lint-module repository.
+
+name: Mirror to Public Repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git reference to mirror (branch or tag, e.g., main, v1.2.3)'
+        required: true
+        type: string
+        default: 'main'
+
+# Guard against accidentally mirroring pre-release refs (e.g., v1.2.3-beta).
+# Mirrors should typically only carry stable releases to the public repo.
+jobs:
+  check-ref:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Reject pre-release refs
+        run: |
+          if [[ "${{ inputs.ref }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-.+ ]]; then
+            echo "::error::Cannot mirror pre-release ref '${{ inputs.ref }}' to public repository"
+            exit 1
+          fi
+
+  mirror:
+    needs: check-ref
+    permissions:
+      contents: write
+    uses: bw-design-group/workflows/.github/workflows/mirror-repository.yaml@main
+    with:
+      source-org: 'bw-design-group'
+      source-repo: 'ignition.modules.ignition-lint'
+      target-org: 'bw-design-group'
+      target-repo: 'ignition-lint-module'
+      ref: ${{ inputs.ref }}
+      squash-commits: true
+      create-release: true
+      copy-release-assets: true
+      generate-changelog: true
+      release-tag-prefix: 'v'
+      include-paths: |
+        common/
+        designer/
+        gateway/
+        examples/
+        gradle/
+        build.gradle.kts
+        settings.gradle.kts
+        gradle.properties.template
+        gradlew
+        gradlew.bat
+        CHANGELOG.md
+        LICENSE.txt
+        README.md
+        .gitignore
+    secrets:
+      SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MIRROR_APP_ID: ${{ secrets.MIRROR_APP_ID }}
+      MIRROR_APP_PRIVATE_KEY: ${{ secrets.MIRROR_APP_PRIVATE_KEY }}

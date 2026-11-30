@@ -1,0 +1,7 @@
+{
+  "title": "Lint Demo",
+  "description": "Example project for Ignition Lint: a library script, a startup script and two views, each with lint findings on purpose.",
+  "enabled": true,
+  "inheritable": false,
+  "parent": ""
+}
