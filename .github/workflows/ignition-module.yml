@@ -137,7 +137,9 @@ jobs:
         run: |
           deadline=$(($(date +%s) + 180))
           while [ "$(date +%s)" -lt "$deadline" ]; do
-            $COMPOSE logs --no-color gateway | grep -q "Starting up module '$MODULE_ID'" && exit 0
+            # grep reads all of its input: with -q it would stop at the first match
+            # and the logs command would fail with SIGPIPE under pipefail.
+            $COMPOSE logs --no-color gateway | grep -F "Starting up module '$MODULE_ID'" > /dev/null && exit 0
             sleep 5
           done
           echo "Timed out waiting for $MODULE_ID to start"
