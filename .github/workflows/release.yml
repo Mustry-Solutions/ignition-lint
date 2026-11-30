@@ -1,7 +1,8 @@
 name: Release
 
 # Builds everything on a version tag (v0.1.0) and attaches the archives,
-# their checksums and the VS Code extension to a draft GitHub release, which
+# their checksums, the VS Code extension and the Ignition module to a draft
+# GitHub release, which
 # is published by hand after checking. The VS Code
 # Marketplace is not published from here.
 #
@@ -200,10 +201,105 @@ jobs:
           path: dist/iglint-vscode.vsix
           retention-days: 7
 
+  # The Ignition module (editors/ignition), bundling the archives built
+  # above. It is signed when the DigiCert KeyLocker secrets are set
+  # (SM_HOST, SM_API_KEY, SM_CLIENT_CERT_FILE_B64, SM_CLIENT_CERT_PASSWORD,
+  # SM_CODE_SIGNING_CERT_FILE_B64, SM_KEYPAIR_ALIAS) and unsigned otherwise.
+  # The repository variable MODULE_ID sets the module id
+  # (default org.ignitionlint.IgnitionLint).
+  modl:
+    name: Ignition module
+    needs: archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: editors/ignition
+    env:
+      SIGN: ${{ secrets.SM_API_KEY != '' }}
+      MODULE_ID: ${{ vars.MODULE_ID || 'org.ignitionlint.IgnitionLint' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The module version comes from `git describe --tags`.
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+      - uses: actions/download-artifact@v7
+        with:
+          name: archives
+          path: ${{ runner.temp }}/archives
+      - name: Install DigiCert KeyLocker tools
+        if: env.SIGN == 'true'
+        id: digicert
+        uses: digicert/ssm-code-signing@v1.0.0
+      - name: KeyLocker credentials
+        if: env.SIGN == 'true'
+        env:
+          SM_HOST: ${{ secrets.SM_HOST }}
+          SM_API_KEY: ${{ secrets.SM_API_KEY }}
+          SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+          SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
+          SM_CODE_SIGNING_CERT_FILE_B64: ${{ secrets.SM_CODE_SIGNING_CERT_FILE_B64 }}
+        run: |
+          echo "$SM_CLIENT_CERT_FILE_B64" | base64 -d > "$RUNNER_TEMP/client-cert.p12"
+          echo "$SM_CODE_SIGNING_CERT_FILE_B64" | base64 -d > "$RUNNER_TEMP/code-signing.crt"
+          # Read by the KeyLocker PKCS#11 library.
+          mkdir -p ~/.signingmanager
+          {
+            echo "SM_HOST=$SM_HOST"
+            echo "SM_API_KEY=$SM_API_KEY"
+            echo "SM_CLIENT_CERT_FILE=$RUNNER_TEMP/client-cert.p12"
+            echo "SM_CLIENT_CERT_PASSWORD=$SM_CLIENT_CERT_PASSWORD"
+          } > ~/.signingmanager/ssm-config.properties
+      - name: Build
+        env:
+          SM_HOST: ${{ secrets.SM_HOST }}
+          SM_API_KEY: ${{ secrets.SM_API_KEY }}
+          SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
+          SM_KEYPAIR_ALIAS: ${{ secrets.SM_KEYPAIR_ALIAS }}
+          PKCS11_CONFIG: ${{ steps.digicert.outputs.PKCS11_CONFIG }}
+        run: |
+          args=(-PmoduleId="$MODULE_ID" -PlinterArchiveDir="$RUNNER_TEMP/archives")
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            args+=(-PlinterVersion="${GITHUB_REF_NAME#v}")
+          fi
+          if [[ "$SIGN" == true ]]; then
+            export SM_CLIENT_CERT_FILE="$RUNNER_TEMP/client-cert.p12"
+            args+=(-PsignModule=true
+              -Pignition.signing.pkcs11CfgFile="$PKCS11_CONFIG"
+              -Pignition.signing.certFile="$RUNNER_TEMP/code-signing.crt"
+              -Pignition.signing.certAlias="$SM_KEYPAIR_ALIAS"
+              -Pignition.signing.certPassword=
+              -Pignition.signing.keystorePassword=)
+          else
+            args+=(-PsignModule=false)
+          fi
+          ./gradlew build "${args[@]}" --no-daemon --stacktrace
+      - name: Name the module
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          if [[ "$SIGN" == true ]]; then
+            unzip -l build/Ignition-Lint.modl | grep -q certificates.p7b || {
+              echo "build/Ignition-Lint.modl is not signed"; exit 1; }
+            cp build/Ignition-Lint.modl "dist/Ignition-Lint-$version.modl"
+          else
+            cp build/Ignition-Lint.unsigned.modl "dist/Ignition-Lint-$version.unsigned.modl"
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: modl
+          path: editors/ignition/dist/*.modl
+          if-no-files-found: error
+          retention-days: 7
+
   github-release:
     name: GitHub release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [archives, wheels, sdist, vscode]
+    needs: [archives, wheels, sdist, vscode, modl]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -212,11 +308,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
-          pattern: "{archives,vscode}"
+          pattern: "{archives,vscode,modl}"
           path: dist
           merge-multiple: true
       # The wheels go to PyPI only, not to the release.
-      - name: Create a draft release with the archives and the VSIX
+      - name: Create a draft release with the archives, the VSIX and the module
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
