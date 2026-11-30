@@ -1,8 +1,12 @@
 """Sanity checks that Ignition Lint loaded on the CI gateway."""
 
+import os
+
 import pytest
 
-PLATFORM_STARTUP_FRAGMENT = "Starting up module 'dev.bwdesigngroup.lint.IgnitionLint'"
+# The id the modl under test was built with (-PmoduleId); the default build's id otherwise.
+MODULE_ID = os.environ.get("MODULE_ID", "org.ignitionlint.IgnitionLint")
+PLATFORM_STARTUP_FRAGMENT = f"Starting up module '{MODULE_ID}'"
 HOOK_STARTUP_FRAGMENT = "Ignition Lint gateway hook started"
 LINTER_UNAVAILABLE_FRAGMENT = "The linter is not available on this gateway"
 

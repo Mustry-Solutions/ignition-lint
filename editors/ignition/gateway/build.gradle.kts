@@ -21,7 +21,16 @@ val linterArchives =
         "iglint-windows-x64.zip",
     )
 val linterReleaseUrl =
-    "https://github.com/Mustry-Solutions/iglint/releases/download/v$linterVersion"
+    "https://github.com/Mustry-Solutions/ignition-lint/releases/download/v$linterVersion"
+
+// -PlinterArchiveDir=<dir> bundles the archives in <dir>, checked against the SHA256SUMS next to
+// them, instead of downloading the pinned release. The release workflow passes the archives it
+// built from the same commit.
+val linterArchiveDir = rootProject.findProperty("linterArchiveDir")?.toString()?.let { file(it) }
+// The version the gateway unpacks the linter under (data/var/<module id>/bin/<version>/). Local
+// archives get a hash of their SHA256SUMS appended, so a gateway never reuses a binary it unpacked
+// from different archives; -PlinterVersion=<v> (a release build) names the version exactly.
+val linterVersionOverride = rootProject.findProperty("linterVersion")?.toString()
 
 dependencies {
   // Common interfaces (shared between scopes)
@@ -42,7 +51,8 @@ dependencies {
   testImplementation(libs.slf4j.api)
 }
 
-val linterChecksums = file("linter/iglint-$linterVersion.sha256")
+val linterChecksums =
+    linterArchiveDir?.resolve("SHA256SUMS") ?: file("linter/iglint-$linterVersion.sha256")
 val linterResources = layout.buildDirectory.dir("generated-resources/linter")
 // Downloads are kept per version in the Gradle user home, so clean builds do not fetch again.
 val linterDownloads = gradle.gradleUserHomeDir.resolve("caches/ignition-lint/iglint/$linterVersion")
@@ -58,6 +68,8 @@ val bundleLinter by
       description = "Downloads and verifies the linter release archives for the gateway jar."
       inputs.file(linterChecksums)
       inputs.property("version", linterVersion)
+      inputs.property("archiveDir", linterArchiveDir?.absolutePath ?: "")
+      inputs.property("versionOverride", linterVersionOverride ?: "")
       outputs.dir(linterResources)
       doLast {
         val expected =
@@ -69,7 +81,7 @@ val bundleLinter by
                   name to sum.lowercase()
                 }
         val target =
-            linterResources.get().dir("dev/bwdesigngroup/lint/gateway/linter").asFile.apply {
+            linterResources.get().dir("org/ignitionlint/gateway/linter").asFile.apply {
               deleteRecursively()
               mkdirs()
             }
@@ -77,6 +89,14 @@ val bundleLinter by
         linterArchives.forEach { name ->
           val want =
               expected[name] ?: throw GradleException("$linterChecksums has no entry for $name")
+          if (linterArchiveDir != null) {
+            val local = linterArchiveDir.resolve(name)
+            if (!local.isFile) throw GradleException("$linterArchiveDir has no $name")
+            val actual = sha256(local)
+            if (actual != want) throw GradleException("$name: SHA-256 $actual does not match $want")
+            local.copyTo(target.resolve(name), overwrite = true)
+            return@forEach
+          }
           val cached = linterDownloads.resolve(name)
           if (!cached.isFile || sha256(cached) != want) {
             logger.lifecycle("Downloading $linterReleaseUrl/$name")
@@ -93,7 +113,11 @@ val bundleLinter by
           }
           cached.copyTo(target.resolve(name), overwrite = true)
         }
-        target.resolve("linter.properties").writeText("version=$linterVersion\n")
+        val bundledVersion =
+            linterVersionOverride
+                ?: if (linterArchiveDir == null) linterVersion
+                else "$linterVersion+${sha256(linterChecksums).take(12)}"
+        target.resolve("linter.properties").writeText("version=$bundledVersion\n")
       }
     }
 

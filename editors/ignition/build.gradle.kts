@@ -7,6 +7,16 @@ plugins {
 // Determine which Ignition target to build for (8.1 or 8.3, defaults to 8.3)
 val ignitionTarget = rootProject.findProperty("ignitionTarget")?.toString() ?: "8.3"
 
+// The module id. A build for another publisher passes -PmoduleId=<id> or sets moduleId in
+// gradle.properties. :common compiles it into ModuleInfo.MODULE_ID for the gateway and Designer.
+val moduleId: String by
+    extra(findProperty("moduleId")?.toString() ?: "org.ignitionlint.IgnitionLint")
+
+if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(moduleId)) {
+  throw GradleException(
+      "moduleId '$moduleId' must be a dotted name such as org.example.IgnitionLint")
+}
+
 allprojects {
   apply(plugin = "com.diffplug.spotless")
 
@@ -105,7 +115,7 @@ println("Ignition Lint Module Version: $versionWithBuildId (base: $baseVersion, 
 ignitionModule {
   name.set("Ignition Lint")
   fileName.set("Ignition-Lint.modl")
-  id.set("dev.bwdesigngroup.lint.IgnitionLint")
+  id.set(moduleId)
   moduleVersion.set(versionWithBuildId)
   license.set("LICENSE.txt")
   moduleDescription.set(
@@ -127,8 +137,8 @@ ignitionModule {
 
   hooks.putAll(
       mapOf(
-          "dev.bwdesigngroup.lint.gateway.IgnitionLintGatewayHook" to "G",
-          "dev.bwdesigngroup.lint.designer.IgnitionLintDesignerHook" to "D"))
+          "org.ignitionlint.gateway.IgnitionLintGatewayHook" to "G",
+          "org.ignitionlint.designer.IgnitionLintDesignerHook" to "D"))
 
   applyInductiveArtifactRepo.set(true)
   skipModlSigning.set(!findProperty("signModule").toString().toBoolean())

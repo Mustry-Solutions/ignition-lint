@@ -2,9 +2,13 @@
 # `gradle.properties` is gitignored — your local credentials and paths
 # stay out of source control.
 
+# Module id. Defaults to org.ignitionlint.IgnitionLint. A build for another publisher sets its
+# own id here or passes -PmoduleId=<id>. Export the same value as MODULE_ID for docker compose
+# and the contract tests, which accept the module by id.
+# moduleId=org.ignitionlint.IgnitionLint
+
 # Module signing — set to true to sign locally with the self-signed
-# keystore configured below. Production releases sign via DigiCert
-# KeyLocker in CI, so no local certificate config is needed for those.
+# keystore configured below.
 signModule=false
 
 # Local self-signed keystore. Uncomment and fill in if you set

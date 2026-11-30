@@ -31,7 +31,7 @@ jobs:
         # 8.3 runs on the stock IA image >= 8.3.8 (docker-compose.ci-83.yaml).
         ignition-target: ["8.3"]
     env:
-      MODULE_ID: dev.bwdesigngroup.lint.IgnitionLint
+      MODULE_ID: org.ignitionlint.IgnitionLint
       GATEWAY_URL: http://localhost:8088
       COMPOSE_OVERLAY: docker-compose.ci-83.yaml
 

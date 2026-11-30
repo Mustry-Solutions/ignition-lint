@@ -51,7 +51,7 @@ cp gradle.properties.template gradle.properties   # once; gradle.properties is n
   the LintDemo table in `tests/ci/test_lint_api_contract.py` pin the linter's answers), and add a
   `### Changed` changelog entry.
 - At gateway startup the archive for the gateway's platform is extracted into the module's
-  transient folder (`data/var/dev.bwdesigngroup.lint.IgnitionLint/bin/<ver>/<platform>/`). The
+  transient folder (`data/var/<module id>/bin/<ver>/<platform>/`). The
   system property `ignition-lint.binary` points the gateway at another iglint executable.
 
 ## Docker development
@@ -103,7 +103,7 @@ docker compose restart gateway                # after each ./gradlew build
 
 ## Architecture
 
-One modl (`dev.bwdesigngroup.lint.IgnitionLint`, `Ignition-Lint.modl`), scopes G and D, free and
+One modl (`Ignition-Lint.modl`, id `org.ignitionlint.IgnitionLint` unless built with `-PmoduleId`), scopes G and D, free and
 Maker-compatible. Perspective is an optional dependency of the Designer scope.
 
 - `common/` (GD): `ResourceFile` (project and data paths of a resource file), `TextIndex` (the

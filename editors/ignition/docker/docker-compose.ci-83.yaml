@@ -22,8 +22,8 @@ services:
       IGNITION_EDITION: "standard"
       DISABLE_QUICKSTART: "true"
       ACCEPT_IGNITION_EULA: "Y"
-      ACCEPT_MODULE_LICENSES: "dev.bwdesigngroup.lint.IgnitionLint"
-      ACCEPT_MODULE_CERTS: "dev.bwdesigngroup.lint.IgnitionLint"
+      ACCEPT_MODULE_LICENSES: "${MODULE_ID:-org.ignitionlint.IgnitionLint}"
+      ACCEPT_MODULE_CERTS: "${MODULE_ID:-org.ignitionlint.IgnitionLint}"
     command: >
       -n ignition-lint-ci
       -r /restore.gwbk

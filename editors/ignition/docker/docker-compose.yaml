@@ -23,8 +23,8 @@ services:
       ACCEPT_IGNITION_EULA: "Y"
       GATEWAY_ADMIN_USERNAME: "admin"
       GATEWAY_ADMIN_PASSWORD: "password"
-      ACCEPT_MODULE_LICENSES: "dev.bwdesigngroup.lint.IgnitionLint"
-      ACCEPT_MODULE_CERTS: "dev.bwdesigngroup.lint.IgnitionLint"
+      ACCEPT_MODULE_LICENSES: "${MODULE_ID:-org.ignitionlint.IgnitionLint}"
+      ACCEPT_MODULE_CERTS: "${MODULE_ID:-org.ignitionlint.IgnitionLint}"
     volumes:
       - ../build/Ignition-Lint.modl:/usr/local/bin/ignition/user-lib/modules/Ignition-Lint.modl
       - ../examples/projects:/usr/local/bin/ignition/data/projects
