@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.ignitionlint.common.model.Finding;
 import org.ignitionlint.common.model.LintRequest;
@@ -117,6 +121,47 @@ class LintClientTest {
     }
 
     @Test
+    void unsavedTextsAreLintedWhileTheProjectIsChecked() throws Exception {
+        CountDownLatch checking = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        gateway.beforeProjectFindings =
+                () -> {
+                    checking.countDown();
+                    await(release);
+                };
+        gateway.lintAnswer =
+                List.of(TestFindings.script("SCR106", Severity.WARNING, "general/audit", 2, 5, 6));
+        ExecutorService ui = Executors.newSingleThreadExecutor();
+        LintClient busy = new LintClient("Demo", gateway, ui);
+        try {
+            ui.submit(busy::start).get();
+            assertTrue(checking.await(5, TimeUnit.SECONDS));
+
+            ui.submit(() -> busy.sync(Map.of(AUDIT, "unsaved text"), f -> false)).get();
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (ui.submit(() -> busy.lintedText(AUDIT)).get() == null
+                    && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+            }
+
+            assertEquals("unsaved text", ui.submit(() -> busy.lintedText(AUDIT)).get());
+            assertTrue(ui.submit(busy::isBusy).get(), "the project check is still running");
+        } finally {
+            release.countDown();
+            busy.stop();
+            ui.shutdownNow();
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test
     void manyUnsavedFilesAreSentInBatches() throws Exception {
         Map<String, String> unsaved = new java.util.LinkedHashMap<>();
         for (int i = 0; i < 25; i++) {
@@ -197,6 +242,7 @@ class LintClientTest {
         int projectCalls;
         final List<LintRequest> lintRequests = new CopyOnWriteArrayList<>();
         Consumer<String> push;
+        volatile Runnable beforeProjectFindings;
 
         @Override
         public String status() {
@@ -205,6 +251,10 @@ class LintClientTest {
 
         @Override
         public String projectFindings(String project, long knownRevision, boolean force) {
+            Runnable before = beforeProjectFindings;
+            if (before != null) {
+                before.run();
+            }
             projectCalls++;
             lastForce = force;
             if (failNext != null) {
