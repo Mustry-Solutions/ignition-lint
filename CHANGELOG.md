@@ -7,6 +7,14 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Added
+
+- The Ignition module (`editors/ignition`) runs iglint on an Ignition 8.3
+  gateway and shows the findings in the Designer: underlines in the script
+  editors, a Problems panel, status bar counts and Project Browser badges,
+  with go-to, fixes and suppressions. Releases attach it as
+  `Ignition-Lint-<version>.modl`.
+
 ### Fixed
 
 - `SEC002` no longer reports a script `token` name or dict key, or one

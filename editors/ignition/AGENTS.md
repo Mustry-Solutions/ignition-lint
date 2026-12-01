@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-Guidance for Claude Code (claude.ai/code) when working on the Ignition module in
+Guidance for coding agents working on the Ignition module in
 `editors/ignition`. The repository's `CONTRIBUTING.md` and `DESIGN.md` apply to the linter; this
 file covers the module only.
 
