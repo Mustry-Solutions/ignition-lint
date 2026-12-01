@@ -60,43 +60,40 @@ subprojects {
 
 if (version == Project.DEFAULT_VERSION) version = "0.0.0-SNAPSHOT"
 
-// Generate a shorter build ID that fits in 32-bit integer as version component
-// Use just YYMMddHH format to keep numbers smaller
+// A build number that fits in a 32-bit integer: yyMMddHH. `yy` is the calendar year; `YY` would be
+// the week-based year, which in the last days of December is already the next year.
 val now = java.time.LocalDateTime.now()
-val buildId = now.format(java.time.format.DateTimeFormatter.ofPattern("YYMMddHH")).toInt()
+val buildId = now.format(java.time.format.DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
 
-// Smart git versioning: use git describe to detect if we're on a tag or ahead of it
+// The version of the nearest release tag (vX.Y.Z, as the release workflow builds them): the tag's
+// version on the tagged commit, `-SNAPSHOT` after it or with local changes. A pre-release suffix
+// (v0.2.0-rc.1) is dropped, since the module version is numeric. Without a tag, or without git,
+// the `version` property.
 fun getVersionFromGit(): String {
+  val fallback = findProperty("version")?.toString() ?: "0.0.0-SNAPSHOT"
   return try {
-    // git describe --tags --long --dirty produces: v0.0.12-0-g55f50c9 or v0.0.12-5-g55f50c9-dirty
+    // v0.2.0-0-g55f50c9 on the tag, v0.2.0-rc.1-5-g55f50c9-dirty five commits after a pre-release
     val process =
-        ProcessBuilder("git", "describe", "--tags", "--long", "--dirty")
+        ProcessBuilder(
+                "git",
+                "describe",
+                "--tags",
+                "--long",
+                "--dirty",
+                "--match",
+                "v[0-9]*.[0-9]*.[0-9]*")
+            .directory(rootDir)
             .redirectErrorStream(true)
             .start()
-    process.waitFor()
-
-    if (process.exitValue() == 0) {
-      val describe = process.inputStream.bufferedReader().readText().trim()
-
-      // Parse: v0.0.12-0-g55f50c9 → tag=v0.0.12, distance=0, dirty=""
-      val parts = describe.split("-")
-      val tag = parts[0].removePrefix("v")
-      val distance = parts.getOrNull(1)?.toIntOrNull() ?: 0
-      val isDirty = describe.endsWith("-dirty")
-
-      when {
-        // Exact tag match, no changes
-        distance == 0 && !isDirty -> tag
-        // Commits after tag or uncommitted changes
-        else -> "$tag-SNAPSHOT"
-      }
-    } else {
-      // No tags found, use gradle.properties fallback
-      findProperty("version")?.toString() ?: "0.0.0-SNAPSHOT"
-    }
+    val describe = process.inputStream.bufferedReader().readText().trim()
+    if (process.waitFor() != 0) return fallback
+    val match =
+        Regex("""v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+?)?-(\d+)-g[0-9a-f]+(-dirty)?""")
+            .matchEntire(describe) ?: return fallback
+    val (tag, distance, dirty) = match.destructured
+    if (distance == "0" && dirty.isEmpty()) tag else "$tag-SNAPSHOT"
   } catch (e: Exception) {
-    // Git not available or error, use gradle.properties
-    findProperty("version")?.toString() ?: "0.0.0-SNAPSHOT"
+    fallback
   }
 }
 
