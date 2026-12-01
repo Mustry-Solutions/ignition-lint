@@ -1,0 +1,29 @@
+# Copy this file to `gradle.properties` and edit as needed.
+# `gradle.properties` is gitignored — your local credentials and paths
+# stay out of source control.
+
+# Module id. Defaults to org.ignitionlint.IgnitionLint. A build for another publisher sets its
+# own id here or passes -PmoduleId=<id>. Export the same value as MODULE_ID for docker compose
+# and the contract tests, which accept the module by id.
+# moduleId=org.ignitionlint.IgnitionLint
+
+# Module signing — set to true to sign locally with the self-signed
+# keystore configured below.
+signModule=false
+
+# Local self-signed keystore. Uncomment and fill in if you set
+# signModule=true above. Generate a keystore with:
+#   keytool -genkeypair -alias dev -keystore dev-keystore.jks -keyalg RSA \
+#     -dname "CN=Dev" -storepass changeit -keypass changeit
+# ignition.signing.keystoreFile=/absolute/path/to/dev-keystore.jks
+# ignition.signing.keystorePassword=changeit
+# ignition.signing.certFile=/absolute/path/to/cert.crt
+# ignition.signing.certAlias=dev
+# ignition.signing.certPassword=changeit
+
+# Local gateway URL — `./gradlew deployModl` will push the built .modl here.
+hostGateway=https://ignition-lint.localtest.me:443
+
+# Ignition SDK target: 8.1 or 8.3 (default 8.3). Uncomment to override.
+# ignitionTarget=8.3
+

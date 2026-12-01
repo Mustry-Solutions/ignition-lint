@@ -5,7 +5,8 @@ name: CI
 # add macOS and Windows. A pull request that changes the toolchain, the
 # lockfile, .gitattributes or this workflow runs on every platform too.
 # Changes to documentation only (docs/ except the generated docs/rules/,
-# site/, top-level Markdown and licence files) skip the build and the tests.
+# site/, top-level Markdown and licence files) skip the build and the tests,
+# as do changes to the Ignition module only (ignition-module.yml tests it).
 # Draft pull requests run only the leak check, until marked ready.
 
 on:
@@ -76,6 +77,7 @@ jobs:
               case "$file" in
                 docs/rules/*) code=true ;;
                 docs/* | site/* | .github/workflows/docs.yml) ;;
+                editors/ignition/* | .github/workflows/ignition-module.yml) ;;
                 LICENSE-* | NOTICE) ;;
                 */*) code=true ;;
                 *.md) ;;

@@ -1,0 +1,23 @@
+[versions]
+ignition = "8.1.44"
+# 8.3 SDK. Subprojects declare SDK coordinates as strings on `sdkVersion` so -PignitionTarget can
+# swap them; this is the 8.3 value. The Designer navigation compiles against Perspective's
+# designer jar of the same release.
+ignition-sdk = "8.3.9"
+modl-plugin = "0.5.0"
+slf4j = "2.0.9"
+junit = "5.10.2"
+mockito = "5.11.0"
+# The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
+# against gateway/linter/iglint-<version>.sha256.
+iglint = "0.1.0"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-junit-jupiter = { module = "org.mockito:mockito-junit-jupiter", version.ref = "mockito" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+
+[plugins]
+ignition-module = { id = "io.ia.sdk.modl", version.ref = "modl-plugin" }

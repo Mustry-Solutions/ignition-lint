@@ -1,0 +1,163 @@
+name: Ignition module
+
+# Builds and tests the Ignition module in editors/ignition on changes to it.
+# The module bundles the pinned iglint release (gradle/libs.versions.toml), so
+# changes to the Rust crates do not run this workflow, and changes here do not
+# run CI's Rust jobs. Draft pull requests skip it until marked ready, as in CI.
+#
+# unit: the Gradle build with the JUnit tests, which include running the
+# bundled linter on the LintDemo example project.
+# integration: the module signed with a throwaway certificate on a stock
+# Ignition 8.3 gateway in Docker, then the contract tests in tests/ci.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "editors/ignition/**"
+      - ".github/workflows/ignition-module.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "editors/ignition/**"
+      - ".github/workflows/ignition-module.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ignition-module-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: editors/ignition
+
+jobs:
+  unit:
+    name: build and unit tests
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The module version comes from `git describe --tags`.
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            editors/ignition/**/*.gradle.kts
+            editors/ignition/gradle/libs.versions.toml
+      - name: Build
+        # Retried: Inductive Automation's Nexus sometimes refuses connections
+        # from hosted runners.
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew build -PsignModule=false --no-daemon --stacktrace && exit 0
+            echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
+          done
+          exit 1
+      - name: Check formatting
+        run: ./gradlew spotlessCheck --no-daemon
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ignition-module-test-reports
+          path: editors/ignition/*/build/reports/tests/
+          retention-days: 7
+
+  integration:
+    name: integration (Ignition 8.3)
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODULE_ID: org.ignitionlint.IgnitionLint
+      GATEWAY_URL: http://localhost:8088
+      COMPOSE: docker compose -f docker/docker-compose.yaml -f docker/docker-compose.ci-83.yaml
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            editors/ignition/**/*.gradle.kts
+            editors/ignition/gradle/libs.versions.toml
+      - name: Throwaway signing certificate
+        # ACCEPT_MODULE_CERTS trusts a signed module only, so the module is
+        # signed with a certificate made for this run.
+        run: |
+          keytool -genkeypair -alias ci-signer -keyalg RSA -keysize 2048 \
+            -storepass changeit -keystore "$RUNNER_TEMP/ci-keystore.p12" -storetype PKCS12 \
+            -dname "CN=Ignition Lint CI" -validity 30
+          keytool -exportcert -alias ci-signer -storepass changeit \
+            -keystore "$RUNNER_TEMP/ci-keystore.p12" -file "$RUNNER_TEMP/ci-cert.der"
+      - name: Build signed
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew build -x test \
+              -PmoduleId="$MODULE_ID" \
+              -PsignModule=true \
+              -Pignition.signing.keystoreFile="$RUNNER_TEMP/ci-keystore.p12" \
+              -Pignition.signing.keystorePassword=changeit \
+              -Pignition.signing.certFile="$RUNNER_TEMP/ci-cert.der" \
+              -Pignition.signing.certAlias=ci-signer \
+              -Pignition.signing.certPassword=changeit \
+              --no-daemon --stacktrace && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
+          done
+          unzip -l build/Ignition-Lint.modl | grep -q certificates.p7b || {
+            echo "build/Ignition-Lint.modl is not signed"; exit 1; }
+      - name: Stage projects
+        # The gateway runs as a non-root user and writes
+        # data/projects/.resources, so it gets a world-writable copy.
+        run: |
+          rm -rf docker/projects-runtime && mkdir -p docker/projects-runtime
+          cp -r examples/projects/. docker/projects-runtime/
+          chmod -R 0777 docker/projects-runtime
+      - name: Start the gateway
+        run: $COMPOSE up -d --wait
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: editors/ignition/tests/ci/requirements.txt
+      - run: pip install -r tests/ci/requirements.txt
+      - name: Wait for the module to start
+        run: |
+          deadline=$(($(date +%s) + 180))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            # grep reads all of its input: with -q it would stop at the first match
+            # and the logs command would fail with SIGPIPE under pipefail.
+            $COMPOSE logs --no-color gateway | grep -F "Starting up module '$MODULE_ID'" > /dev/null && exit 0
+            sleep 5
+          done
+          echo "Timed out waiting for $MODULE_ID to start"
+          exit 1
+      - name: Contract tests
+        run: pytest tests/ci -v --tb=short
+      - name: Collect logs
+        if: failure()
+        run: |
+          mkdir -p ci-artifacts
+          $COMPOSE logs --no-color --timestamps > ci-artifacts/docker-compose.log || true
+          $COMPOSE ps -a > ci-artifacts/docker-compose.status || true
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: ignition-module-integration-logs
+          path: editors/ignition/ci-artifacts/
+          retention-days: 7
+      - name: Stop the gateway
+        if: always()
+        run: $COMPOSE down -v

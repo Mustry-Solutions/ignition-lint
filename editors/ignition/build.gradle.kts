@@ -1,0 +1,157 @@
+plugins {
+  alias(libs.plugins.ignition.module)
+  id("eclipse") // Added for better IDE support with Eclipse & VS Code
+  id("com.diffplug.spotless") version "6.25.0"
+}
+
+// Determine which Ignition target to build for (8.1 or 8.3, defaults to 8.3)
+val ignitionTarget = rootProject.findProperty("ignitionTarget")?.toString() ?: "8.3"
+
+// The module id. A build for another publisher passes -PmoduleId=<id> or sets moduleId in
+// gradle.properties. :common compiles it into ModuleInfo.MODULE_ID for the gateway and Designer.
+val moduleId: String by
+    extra(findProperty("moduleId")?.toString() ?: "org.ignitionlint.IgnitionLint")
+
+if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(moduleId)) {
+  throw GradleException(
+      "moduleId '$moduleId' must be a dotted name such as org.example.IgnitionLint")
+}
+
+allprojects {
+  apply(plugin = "com.diffplug.spotless")
+
+  spotless {
+    java {
+      target("src/*/java/**/*.java")
+      googleJavaFormat("1.15.0").aosp()
+      removeUnusedImports()
+      trimTrailingWhitespace()
+      endWithNewline()
+    }
+    kotlinGradle {
+      target("*.gradle.kts")
+      ktfmt()
+      trimTrailingWhitespace()
+      endWithNewline()
+    }
+  }
+  apply(plugin = "eclipse")
+}
+
+subprojects {
+  apply(plugin = "jacoco")
+
+  // Sources hold non-ASCII text (google-java-format turns \u escapes into the characters).
+  tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
+
+  tasks.withType<Test> {
+    useJUnitPlatform()
+    finalizedBy(tasks.withType<JacocoReport>())
+  }
+
+  tasks.withType<JacocoReport> {
+    dependsOn(tasks.withType<Test>())
+    reports {
+      xml.required.set(true)
+      html.required.set(true)
+    }
+  }
+}
+
+if (version == Project.DEFAULT_VERSION) version = "0.0.0-SNAPSHOT"
+
+// Generate a shorter build ID that fits in 32-bit integer as version component
+// Use just YYMMddHH format to keep numbers smaller
+val now = java.time.LocalDateTime.now()
+val buildId = now.format(java.time.format.DateTimeFormatter.ofPattern("YYMMddHH")).toInt()
+
+// Smart git versioning: use git describe to detect if we're on a tag or ahead of it
+fun getVersionFromGit(): String {
+  return try {
+    // git describe --tags --long --dirty produces: v0.0.12-0-g55f50c9 or v0.0.12-5-g55f50c9-dirty
+    val process =
+        ProcessBuilder("git", "describe", "--tags", "--long", "--dirty")
+            .redirectErrorStream(true)
+            .start()
+    process.waitFor()
+
+    if (process.exitValue() == 0) {
+      val describe = process.inputStream.bufferedReader().readText().trim()
+
+      // Parse: v0.0.12-0-g55f50c9 → tag=v0.0.12, distance=0, dirty=""
+      val parts = describe.split("-")
+      val tag = parts[0].removePrefix("v")
+      val distance = parts.getOrNull(1)?.toIntOrNull() ?: 0
+      val isDirty = describe.endsWith("-dirty")
+
+      when {
+        // Exact tag match, no changes
+        distance == 0 && !isDirty -> tag
+        // Commits after tag or uncommitted changes
+        else -> "$tag-SNAPSHOT"
+      }
+    } else {
+      // No tags found, use gradle.properties fallback
+      findProperty("version")?.toString() ?: "0.0.0-SNAPSHOT"
+    }
+  } catch (e: Exception) {
+    // Git not available or error, use gradle.properties
+    findProperty("version")?.toString() ?: "0.0.0-SNAPSHOT"
+  }
+}
+
+val baseVersion = getVersionFromGit()
+val cleanVersion = baseVersion.replace("-SNAPSHOT", "")
+val versionWithBuildId =
+    if (baseVersion.endsWith("-SNAPSHOT")) {
+      "$cleanVersion.$buildId-SNAPSHOT"
+    } else {
+      "$cleanVersion.$buildId"
+    }
+
+// Print version info for debugging
+println("Ignition Lint Module Version: $versionWithBuildId (base: $baseVersion, build: $buildId)")
+
+ignitionModule {
+  name.set("Ignition Lint")
+  fileName.set("Ignition-Lint.modl")
+  id.set(moduleId)
+  moduleVersion.set(versionWithBuildId)
+  // The repository is MIT OR Apache-2.0; the gateway shows one license file at install.
+  license.set("../../LICENSE-MIT")
+  moduleDescription.set(
+      "Lints Ignition projects with iglint on the gateway and shows the findings where you work in the Designer: a Problems panel, marks in script editors and the Project Browser, go-to and auto-fix.")
+  requiredIgnitionVersion.set(if (ignitionTarget == "8.1") "8.1.44" else "8.3.8")
+
+  freeModule.set(true)
+
+  projectScopes.putAll(mapOf(":common" to "GD", ":gateway" to "G", ":designer" to "D"))
+
+  // Go-to in views uses Perspective's editors when Perspective is installed; gateways without it
+  // still load the module.
+  moduleDependencySpecs {
+    register("com.inductiveautomation.perspective") {
+      scope = "D"
+      required = false
+    }
+  }
+
+  hooks.putAll(
+      mapOf(
+          "org.ignitionlint.gateway.IgnitionLintGatewayHook" to "G",
+          "org.ignitionlint.designer.IgnitionLintDesignerHook" to "D"))
+
+  applyInductiveArtifactRepo.set(true)
+  skipModlSigning.set(!findProperty("signModule").toString().toBoolean())
+}
+
+tasks.withType<io.ia.sdk.gradle.modl.task.Deploy>().configureEach {
+  hostGateway.set(project.findProperty("hostGateway")?.toString() ?: "")
+}
+
+val deepClean by
+    tasks.registering {
+      dependsOn(allprojects.map { "${it.path}:clean" })
+      description = "Executes clean tasks and remove node plugin caches."
+      doLast { delete(file(".gradle")) }
+    }
