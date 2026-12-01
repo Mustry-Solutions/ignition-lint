@@ -146,7 +146,7 @@ docker compose restart gateway                    # after each rebuild
 The dev gateway answers at `https://ignition-lint.localtest.me` (admin / password) through the
 shared Traefik proxy. `examples/projects/LintDemo` is mounted live: each of its resources produces
 a known finding. Gateway contract tests are in `tests/ci` and run against the CI compose overlay;
-see `CLAUDE.md`.
+see `AGENTS.md`.
 
 ## Troubleshooting
 

@@ -230,10 +230,16 @@ model or the driver.
 ## Releasing
 
 1. Update the version in `Cargo.toml` (`[workspace.package]`) and
-   `editors/vscode/package.json`, and move the "Unreleased" changelog entries
-   under the new version.
+   `editors/vscode/package.json`, and move the "Unreleased" entries of
+   `CHANGELOG.md` and `editors/ignition/CHANGELOG.md` under the new version.
+   The Ignition module takes its version from the tag.
 2. Tag the commit `vX.Y.Z` and push the tag. The release workflow builds the
-   binaries, wheels, source distribution and VS Code extension, and attaches
-   the binary archives, `SHA256SUMS` and the VSIX to a draft GitHub release. Check the draft and publish it by hand. The
+   binaries, wheels, source distribution, VS Code extension and Ignition
+   module, and attaches the binary archives, `SHA256SUMS`, the VSIX and
+   `Ignition-Lint-X.Y.Z.modl` to a draft GitHub release. The module bundles
+   the archives of the same run; it is signed when the DigiCert KeyLocker
+   secrets (`SM_*`) are set and attached as `Ignition-Lint-X.Y.Z.unsigned.modl`
+   otherwise, and the repository variable `MODULE_ID` sets its id (see the
+   `modl` job in `.github/workflows/release.yml`). Check the draft and publish it by hand. The
    wheels are published to PyPI only when the repository variable
    `PYPI_PUBLISH` is `true` (see the top of `.github/workflows/release.yml`).
