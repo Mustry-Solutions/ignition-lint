@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -36,8 +37,10 @@ import org.slf4j.LoggerFactory;
  * The Designer's view of a project's findings: what the gateway found in the saved project, with
  * every file the Designer holds unsaved changes for replaced by a lint of that unsaved text.
  *
- * <p>Gateway calls run on one background thread; all state is read and written on the {@code ui}
- * executor (the EDT in the Designer), and listeners run there.
+ * <p>Gateway calls run on two background threads: one asks for the status and the saved findings,
+ * which can mean linting the whole project, and the other lints unsaved texts and fetches fixes and
+ * rule docs, so the edits a user makes are linted while a project check runs. All state is read and
+ * written on the {@code ui} executor (the EDT in the Designer), and listeners run there.
  *
  * <p>Files are named by their path inside the project folder ({@link ResourceFile#projectPath()}).
  *
@@ -68,7 +71,12 @@ public final class LintClient {
 
     private final String project;
     private final LintGateway gateway;
-    private final ScheduledExecutorService io;
+    /** Status and saved findings. */
+    private final ScheduledExecutorService checks;
+
+    /** Lints of unsaved texts, fixes and rule docs. */
+    private final ExecutorService io;
+
     private final Executor ui;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -102,8 +110,15 @@ public final class LintClient {
         this.project = project;
         this.gateway = gateway;
         this.ui = ui;
-        this.io =
+        this.checks =
                 Executors.newSingleThreadScheduledExecutor(
+                        r -> {
+                            Thread t = new Thread(r, "IgnitionLint-client-checks");
+                            t.setDaemon(true);
+                            return t;
+                        });
+        this.io =
+                Executors.newSingleThreadExecutor(
                         r -> {
                             Thread t = new Thread(r, "IgnitionLint-client");
                             t.setDaemon(true);
@@ -118,7 +133,7 @@ public final class LintClient {
     /** Subscribes to the gateway's notifications and fetches the status and saved findings. */
     public void start() {
         gateway.subscribe(this::onPush);
-        io.execute(
+        checks.execute(
                 () -> {
                     LinterStatus s = call(() -> gateway.status(), LinterStatus.class);
                     ui.execute(
@@ -128,7 +143,7 @@ public final class LintClient {
                             });
                 });
         refreshSaved(false);
-        io.scheduleWithFixedDelay(
+        checks.scheduleWithFixedDelay(
                 () -> ui.execute(() -> refreshSaved(false)),
                 KEEPALIVE_MINUTES,
                 KEEPALIVE_MINUTES,
@@ -138,6 +153,7 @@ public final class LintClient {
     public void stop() {
         stopped = true;
         gateway.unsubscribe();
+        checks.shutdownNow();
         io.shutdownNow();
         listeners.clear();
     }
@@ -240,7 +256,7 @@ public final class LintClient {
         // a forced lint starts after every save made so far, so its answer reflects them
         long settles = force ? saves : -1;
         changed();
-        io.execute(
+        checks.execute(
                 () -> {
                     ProjectFindings result;
                     String failure = null;
@@ -438,6 +454,8 @@ public final class LintClient {
             sorted.sort(ORDER);
             overlays.put(file, new Overlay(e.getValue(), List.copyOf(sorted), generation));
         }
+        // a text sent before a save the saved findings already reflect, answered after them
+        dropSettledOverlays();
         changed();
     }
 
@@ -521,9 +539,15 @@ public final class LintClient {
         return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
     }
 
-    /** For tests: waits for queued gateway calls. */
+    /** For tests: waits for queued gateway calls, including calls their answers queue. */
     void drain() throws InterruptedException {
-        CompletableFuture<Void> f = CompletableFuture.runAsync(() -> {}, io);
+        drain(checks);
+        drain(io);
+        drain(checks);
+    }
+
+    private static void drain(Executor executor) throws InterruptedException {
+        CompletableFuture<Void> f = CompletableFuture.runAsync(() -> {}, executor);
         try {
             f.get(10, TimeUnit.SECONDS);
         } catch (Exception e) {
