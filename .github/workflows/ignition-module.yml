@@ -16,11 +16,13 @@ on:
     paths:
       - "editors/ignition/**"
       - ".github/workflows/ignition-module.yml"
+      - ".github/scripts/check-modl-signature*"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "editors/ignition/**"
       - ".github/workflows/ignition-module.yml"
+      - ".github/scripts/check-modl-signature*"
   workflow_dispatch:
 
 permissions:
@@ -64,6 +66,10 @@ jobs:
           exit 1
       - name: Check formatting
         run: ./gradlew spotlessCheck --no-daemon
+      # The release workflow runs the check on every signed module.
+      - name: Test the release signature check
+        working-directory: .
+        run: .github/scripts/check-modl-signature.test.sh
       - uses: actions/upload-artifact@v6
         if: always()
         with:

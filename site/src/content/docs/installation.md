@@ -30,6 +30,14 @@ sudo install iglint-linux-x64/iglint /usr/local/bin/
 
 On macOS, use `shasum -a 256 -c --ignore-missing` instead of `sha256sum -c --ignore-missing`. A binary downloaded with a browser is quarantined by Gatekeeper; `xattr -d com.apple.quarantine iglint` lets it run.
 
+From the release after 0.1.0 on, the Windows binary carries an Authenticode signature of Mustry Solutions BV, and every file attached to a release, as well as the PyPI wheels, has a build provenance attestation from GitHub, which proves that the release workflow of this repository built it. Check a download with the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify iglint-linux-x64.tar.gz --repo Mustry-Solutions/ignition-lint
+```
+
+The macOS binary is not signed.
+
 ## Cargo
 
 With Rust 1.90 or newer, from the release tag:
