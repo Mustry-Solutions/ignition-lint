@@ -14,7 +14,7 @@ for name in SM_HOST SM_API_KEY SM_CLIENT_CERT_FILE_B64 SM_CLIENT_CERT_PASSWORD S
   if [[ -z ${!name:-} ]]; then missing+=("$name"); fi
 done
 if ((${#missing[@]} > 0)); then
-  echo "::error::These organisation secrets are not available to this repository: ${missing[*]}"
+  echo "::error::These secrets are not available to this job and its environment: ${missing[*]}"
   exit 1
 fi
 

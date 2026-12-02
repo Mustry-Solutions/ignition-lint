@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Tests check-modl-signature.sh against modules signed with a made-up CA chain.
-# Needs OpenSSL 3, zip and unzip.
+# Needs OpenSSL 3, zip, unzip, python3 and Java 11 or later.
 
 set -euo pipefail
 
@@ -24,24 +24,36 @@ quiet openssl req -newkey rsa:2048 -nodes -subj "/C=BE/O=Test Org BV/CN=Test Org
 quiet openssl x509 -req -in signer.csr -CA inter.pem -CAkey inter.key -CAcreateserial -days 2 \
   -out signer.pem
 
+# The module signer writes signatures.properties with java.util.Properties,
+# which escapes spaces, ':', '=', '#', '!' and non-ASCII characters in keys.
+cat >Store.java <<'EOF'
+import java.util.Properties;
+
+public class Store {
+    public static void main(String[] args) throws Exception {
+        Properties p = new Properties();
+        for (int i = 0; i + 1 < args.length; i += 2) p.setProperty(args[i], args[i + 1]);
+        p.store(System.out, null);
+    }
+}
+EOF
+
+files=(module.xml a.jar lib/a.jar "lib/my file.jar" "web/a:b.js" "web/[id].js" "web/#!é.js")
+
 # make_modl <name> <key> <certificate...>: a module with two files of the same
-# name in different folders, signed the way the Ignition module signer does it.
+# name in different folders and files with awkward names, signed the way the
+# Ignition module signer does it.
 make_modl() {
-  local name=$1 key=$2
+  local name=$1 key=$2 f
+  local args=()
   shift 2
   rm -rf "content-$name"
-  mkdir -p "content-$name/lib"
-  echo "<modules><module><version>1.2.3</version></module></modules>" >"content-$name/module.xml"
-  echo "top" >"content-$name/a.jar"
-  echo "nested" >"content-$name/lib/a.jar"
-  {
-    echo "#$(date)"
-    for f in module.xml a.jar lib/a.jar; do
-      # java.util.Properties writes '=' in a value as '\='.
-      sig=$(openssl dgst -sha256 -sign "$key" "content-$name/$f" | base64 | tr -d '\n')
-      echo "/$f=${sig//=/\\=}"
-    done
-  } >"content-$name/signatures.properties"
+  mkdir -p "content-$name/lib" "content-$name/web"
+  for f in "${files[@]}"; do
+    echo "$name $f" >"content-$name/$f"
+    args+=("/$f" "$(openssl dgst -sha256 -sign "$key" "content-$name/$f" | base64 | tr -d '\n')")
+  done
+  java Store.java "${args[@]}" >"content-$name/signatures.properties"
   cat "$@" >"chain-$name.pem"
   openssl crl2pkcs7 -nocrl -certfile "chain-$name.pem" -outform DER -out "content-$name/certificates.p7b"
   rm -f "$name.modl"
@@ -64,7 +76,7 @@ expect() {
 }
 
 make_modl good signer.key signer.pem inter.pem root.pem
-expect "a correctly signed module passes" pass "3 files signed by" good.modl
+expect "a correctly signed module passes" pass "7 files signed by" good.modl
 expect "the organisation must match" fail "expected organisation 'Other BV'" good.modl "Other BV"
 expect "a longer organisation name does not match" fail "expected organisation" good.modl "Org BV"
 
@@ -73,10 +85,16 @@ echo "changed" >content-tampered/a.jar
 (cd content-tampered && quiet zip ../tampered.modl a.jar)
 expect "a changed file fails" fail "a.jar does not verify" tampered.modl
 
+make_modl brackets signer.key signer.pem inter.pem root.pem
+echo "changed" >"content-brackets/web/[id].js"
+(cd content-brackets && quiet zip ../brackets.modl "web/[id].js")
+expect "a changed file with brackets in its name fails" fail "web/[id].js does not verify" brackets.modl
+
 make_modl missing signer.key signer.pem inter.pem root.pem
-sed -i.bak '/^\/lib\/a.jar=/d' content-missing/signatures.properties
+grep -v -F '/lib/my\ file.jar=' content-missing/signatures.properties >content-missing/kept
+mv content-missing/kept content-missing/signatures.properties
 (cd content-missing && quiet zip ../missing.modl signatures.properties)
-expect "a file without a signature fails" fail "lib/a.jar has no signature" missing.modl
+expect "a file without a signature fails" fail "lib/my file.jar has no signature" missing.modl
 
 make_modl wrongkey inter.key signer.pem inter.pem root.pem
 expect "a signature by another key fails" fail "does not verify" wrongkey.modl

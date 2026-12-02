@@ -241,10 +241,13 @@ model or the driver.
    sets its id (see the `modl` job in `.github/workflows/release.yml`).
    A tag build signs `iglint.exe` and every file in the module with Mustry
    Solutions BV's DigiCert certificate through KeyLocker (the `SM_*`
-   organisation secrets), attests the provenance of every attached file,
-   and fails when a signature is missing or wrong. Each signed file costs
-   one signature from the yearly allowance, six per release. A run started
-   by hand builds unsigned unless its `sign` input is checked. Check the
-   draft and publish it by hand. The
+   secrets), attests the provenance of every attached file and of the
+   wheels, and fails when a signature is missing or wrong, or when the tag
+   is not on `main`. Each signed file costs one signature from the yearly
+   allowance, six per release. A run started by hand builds unsigned unless
+   its `sign` input is checked, which only works on `main`: the signing
+   jobs use the `signing` environment, which only `main` and `v*` tags can
+   use. A run started by hand on a tag always signs. Check the draft and
+   publish it by hand. The
    wheels are published to PyPI only when the repository variable
    `PYPI_PUBLISH` is `true` (see the top of `.github/workflows/release.yml`).

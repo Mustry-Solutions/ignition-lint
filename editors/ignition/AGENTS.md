@@ -11,9 +11,10 @@ file covers the module only.
 - The dev stack joins the external `proxy` network of a local Traefik proxy.
 - CI: `.github/workflows/ignition-module.yml` (build, unit tests, contract tests). Releases:
   the `modl` job in `.github/workflows/release.yml` builds the module from the archives of the
-  same run. Tags, and runs started by hand with `sign`, sign it with Mustry Solutions BV's
-  DigiCert certificate through KeyLocker (the `SM_*` organisation secrets);
-  `.github/scripts/check-modl-signature.sh` then checks every file against that certificate.
+  same run. Tags, and runs started by hand on `main` with `sign`, sign it with Mustry Solutions
+  BV's DigiCert certificate through KeyLocker (the `SM_*` secrets, `signing` environment), after
+  the build and tests ran without them; `.github/scripts/check-modl-signature.sh` then checks
+  every file against that certificate.
 
 ### Decisions
 

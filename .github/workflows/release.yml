@@ -12,18 +12,24 @@ name: Release
 # pypi), then set the repository variable PYPI_PUBLISH to `true`. Later tags
 # then publish to PyPI; for a tag that is already released, re-run its
 # release workflow (the github-release job leaves the existing release as it
-# is, and the wheels are built again).
+# is, and the wheels are built again). Such a re-run signs again, six more
+# signatures, and the new timestamp makes the wheel's iglint.exe differ from
+# the one in the released zip, so enable PyPI before a tag where possible.
 #
 # Signing uses Mustry Solutions BV's DigiCert code signing certificate, whose
-# key stays in DigiCert KeyLocker, a cloud HSM. The five SM_* organisation
-# secrets reach it. It signs iglint.exe (Authenticode, which every Windows
-# download carries: the zip, the VSIX, the wheel and the module) and every
-# file in the Ignition module. Each signed file costs one signature from the
-# yearly allowance, six per run today, so only tags and runs started by hand
-# with `sign` sign. Other runs build unsigned. The macOS binary is not signed:
-# Gatekeeper wants an Apple Developer ID, which the DigiCert certificate is
-# not. Signed runs also attest the provenance of every file they release
-# (`gh attestation verify <file> --owner Mustry-Solutions`).
+# key stays in DigiCert KeyLocker, a cloud HSM. The five SM_* secrets reach
+# it. It signs iglint.exe (Authenticode, which every Windows download
+# carries: the zip, the VSIX, the wheel and the module) and every file in the
+# Ignition module. Each signed file costs one signature from the yearly
+# allowance, six per run today, so only tags and runs started by hand with
+# `sign` sign; a run started by hand on a tag always signs, because it
+# creates the release. Other runs build unsigned. The jobs that sign use the
+# `signing` environment, which only main and v* tags can use, so `sign` works
+# from main only, and a tag must point at a commit on main. The macOS binary
+# is not signed: Gatekeeper wants an Apple Developer ID, which the DigiCert
+# certificate is not. Signed runs also attest the provenance of every file
+# they release and of the wheels and sdist
+# (`gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`).
 
 on:
   push:
@@ -57,6 +63,9 @@ jobs:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: win32-x64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # The Windows build signs in the signing environment, which only main and
+    # v* tags can use. An empty name means no environment.
+    environment: ${{ matrix.platform == 'win32-x64' && (startsWith(github.ref, 'refs/tags/') || inputs.sign == true) && 'signing' || '' }}
     env:
       # Windows: no dependency on the Visual C++ runtime.
       RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
@@ -68,6 +77,20 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: cargo build --release --locked -p iglint --target ${{ matrix.target }}
+      # Only reviewed code is signed. This stops a tag pushed on a branch by
+      # mistake; it cannot stop a branch that also edits this file.
+      - name: Check that the tag is on main
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # "behind" or "identical": the tagged commit is in main's history.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [[ $status != behind && $status != identical ]]; then
+            echo "::error::The tagged commit is not on main ($status). Tag a commit that has been merged."
+            exit 1
+          fi
       - name: Decode the KeyLocker client certificate
         if: runner.os == 'Windows' && env.SIGN == 'true'
         shell: bash
@@ -80,7 +103,9 @@ jobs:
         run: bash .github/scripts/keylocker-client-cert.sh
       # Authenticode with a timestamp, so the signature stays valid after the
       # certificate expires. smctl signs by itself (simple signing), without
-      # signtool. Pinned to a commit because a release job runs it.
+      # signtool. The commit pin fixes the action's own code only: it
+      # downloads DigiCert's latest smctl, checked against a checksum from the
+      # same CDN, or takes it from the Actions cache unchecked.
       - name: Sign iglint.exe through KeyLocker
         if: runner.os == 'Windows' && env.SIGN == 'true'
         uses: digicert/code-signing-software-trust-action@fae23a455ba4bde62b64fd7cb2f81ade788f5a95 # v1.2.1
@@ -305,6 +330,9 @@ jobs:
     needs: archives
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Signs in the signing environment, which only main and v* tags can use.
+    # An empty name means no environment.
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.sign == true) && 'signing' || '' }}
     defaults:
       run:
         working-directory: editors/ignition
@@ -315,6 +343,8 @@ jobs:
         with:
           # The module version comes from `git describe --tags`.
           fetch-depth: 0
+          # Gradle runs third-party build code; it gets no token.
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
@@ -327,6 +357,22 @@ jobs:
         with:
           name: archives
           path: ${{ runner.temp }}/archives
+      # Tests and the build run before any KeyLocker credential is on the
+      # runner, so test code and its dependencies never see them, and a
+      # failing test or a retry costs no signatures.
+      - name: Build and test
+        run: |
+          args=(-PmoduleId="$MODULE_ID" -PlinterArchiveDir="$RUNNER_TEMP/archives")
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            args+=(-PlinterVersion="${GITHUB_REF_NAME#v}")
+          fi
+          # Retried: Inductive Automation's Nexus sometimes refuses connections
+          # from hosted runners.
+          for attempt in 1 2 3; do
+            ./gradlew build "${args[@]}" -PsignModule=false --stacktrace && exit 0
+            echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
+          done
+          exit 1
       - name: Decode the KeyLocker client certificate
         if: env.SIGN == 'true'
         env:
@@ -337,7 +383,9 @@ jobs:
           SM_KEYPAIR_ALIAS: ${{ secrets.SM_KEYPAIR_ALIAS }}
         run: ../../.github/scripts/keylocker-client-cert.sh
       # Installs smctl and the PKCS#11 library and writes the PKCS#11 config.
-      # It needs no secrets.
+      # It gets no secrets. The commit pin fixes the action's own code only:
+      # it downloads DigiCert's latest tools, checked against a checksum from
+      # the same CDN, or takes them from the Actions cache unchecked.
       - name: Install DigiCert's KeyLocker tools
         if: env.SIGN == 'true'
         id: keylocker
@@ -366,7 +414,8 @@ jobs:
           fi
           openssl crl2pkcs7 -nocrl -certfile "${chain[0]}" -outform DER -out "$RUNNER_TEMP/chain.p7b"
           openssl pkcs7 -inform DER -in "$RUNNER_TEMP/chain.p7b" -print_certs -noout
-      - name: Build
+      - name: Sign the module
+        if: env.SIGN == 'true'
         env:
           PKCS11_CONFIG: ${{ steps.keylocker.outputs.PKCS11_CONFIG }}
           SM_HOST: ${{ secrets.SM_HOST }}
@@ -378,27 +427,19 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             args+=(-PlinterVersion="${GITHUB_REF_NAME#v}")
           fi
-          if [[ "$SIGN" == true ]]; then
-            # The PKCS#11 library reads the SM_* variables and names the key
-            # after the keypair alias. It needs no PIN or key password, but the
-            # plugin does, so both get a placeholder.
-            args+=(-PsignModule=true
-              -Pignition.signing.pkcs11CfgFile="$PKCS11_CONFIG"
-              -Pignition.signing.keystorePassword=NONE
-              -Pignition.signing.certFile="$RUNNER_TEMP/chain.p7b"
-              -Pignition.signing.certAlias="$SM_KEYPAIR_ALIAS"
-              -Pignition.signing.certPassword=NONE)
-          else
-            args+=(-PsignModule=false)
-          fi
-          # No daemon: it would keep the KeyLocker credentials in memory for
-          # the rest of the job. Retried: Inductive Automation's Nexus
-          # sometimes refuses connections from hosted runners.
-          for attempt in 1 2 3; do
-            ./gradlew build "${args[@]}" --no-daemon --stacktrace && exit 0
-            echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
-          done
-          exit 1
+          # signModule only packs and signs what the step before built; it
+          # runs no tests. No daemon: it would keep the KeyLocker credentials
+          # in memory for the rest of the job. The PKCS#11 library reads the
+          # SM_* variables and names the key after the keypair alias. It needs
+          # no PIN or key password, but the plugin does, so both get a
+          # placeholder.
+          ./gradlew signModule "${args[@]}" --no-daemon --stacktrace \
+            -PsignModule=true \
+            -Pignition.signing.pkcs11CfgFile="$PKCS11_CONFIG" \
+            -Pignition.signing.keystorePassword=NONE \
+            -Pignition.signing.certFile="$RUNNER_TEMP/chain.p7b" \
+            -Pignition.signing.certAlias="$SM_KEYPAIR_ALIAS" \
+            -Pignition.signing.certPassword=NONE
       # The PKCS#11 library only reports CKR_FUNCTION_FAILED to Java. The
       # reason is in DigiCert's own logs.
       - name: Show DigiCert's logs after a failure
@@ -438,11 +479,11 @@ jobs:
   # Build provenance for every file a release attaches, signed through
   # GitHub's Sigstore instance and recorded in its public transparency log.
   # Anyone can check a download with
-  # `gh attestation verify <file> --owner Mustry-Solutions`.
+  # `gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`.
   attest:
     name: attest provenance
     if: startsWith(github.ref, 'refs/tags/') || inputs.sign == true
-    needs: [archives, vscode, modl]
+    needs: [archives, wheel-windows, sdist, vscode, modl]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -450,9 +491,10 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # The wheels and the sdist too: PyPI serves the same bytes.
       - uses: actions/download-artifact@v7
         with:
-          pattern: "{archives,vscode,modl}"
+          pattern: "{archives,vscode,modl,wheel-*,sdist}"
           path: dist
           merge-multiple: true
       - uses: actions/attest-build-provenance@v4

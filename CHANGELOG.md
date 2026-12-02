@@ -16,8 +16,9 @@ from 0.1.0 on.
   `Ignition-Lint-<version>.modl`.
 - Releases sign the Windows binary with Mustry Solutions BV's code signing
   certificate, in the zip, the VS Code extension and the PyPI wheel, and
-  attach a build provenance attestation to every file, which
-  `gh attestation verify <file> --owner Mustry-Solutions` checks.
+  attest the provenance of every release file and PyPI wheel, which
+  `gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`
+  checks.
 
 ### Fixed
 
