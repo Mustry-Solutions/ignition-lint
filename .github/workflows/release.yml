@@ -427,13 +427,13 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             args+=(-PlinterVersion="${GITHUB_REF_NAME#v}")
           fi
-          # signModule only packs and signs what the step before built; it
-          # runs no tests. No daemon: it would keep the KeyLocker credentials
-          # in memory for the rest of the job. The PKCS#11 library reads the
-          # SM_* variables and names the key after the keypair alias. It needs
-          # no PIN or key password, but the plugin does, so both get a
-          # placeholder.
-          ./gradlew signModule "${args[@]}" --no-daemon --stacktrace \
+          # Signs the exact .modl the step before built and tested: with
+          # zipModule excluded, Gradle builds nothing and runs no tests. No
+          # daemon: it would keep the KeyLocker credentials in memory for the
+          # rest of the job. The PKCS#11 library reads the SM_* variables and
+          # names the key after the keypair alias. It needs no PIN or key
+          # password, but the plugin does, so both get a placeholder.
+          ./gradlew signModule -x zipModule "${args[@]}" --no-daemon --stacktrace \
             -PsignModule=true \
             -Pignition.signing.pkcs11CfgFile="$PKCS11_CONFIG" \
             -Pignition.signing.keystorePassword=NONE \
