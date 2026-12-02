@@ -14,6 +14,10 @@ from 0.1.0 on.
   editors, a Problems panel, status bar counts and Project Browser badges,
   with go-to, fixes and suppressions. Releases attach it as
   `Ignition-Lint-<version>.modl`.
+- Releases sign the Windows binary with Mustry Solutions BV's code signing
+  certificate, in the zip, the VS Code extension and the PyPI wheel, and
+  attach a build provenance attestation to every file, which
+  `gh attestation verify <file> --owner Mustry-Solutions` checks.
 
 ### Fixed
 

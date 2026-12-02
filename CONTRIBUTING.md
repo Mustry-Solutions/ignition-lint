@@ -237,9 +237,14 @@ model or the driver.
    binaries, wheels, source distribution, VS Code extension and Ignition
    module, and attaches the binary archives, `SHA256SUMS`, the VSIX and
    `Ignition-Lint-X.Y.Z.modl` to a draft GitHub release. The module bundles
-   the archives of the same run; it is signed when the DigiCert KeyLocker
-   secrets (`SM_*`) are set and attached as `Ignition-Lint-X.Y.Z.unsigned.modl`
-   otherwise, and the repository variable `MODULE_ID` sets its id (see the
-   `modl` job in `.github/workflows/release.yml`). Check the draft and publish it by hand. The
+   the archives of the same run, and the repository variable `MODULE_ID`
+   sets its id (see the `modl` job in `.github/workflows/release.yml`).
+   A tag build signs `iglint.exe` and every file in the module with Mustry
+   Solutions BV's DigiCert certificate through KeyLocker (the `SM_*`
+   organisation secrets), attests the provenance of every attached file,
+   and fails when a signature is missing or wrong. Each signed file costs
+   one signature from the yearly allowance, six per release. A run started
+   by hand builds unsigned unless its `sign` input is checked. Check the
+   draft and publish it by hand. The
    wheels are published to PyPI only when the repository variable
    `PYPI_PUBLISH` is `true` (see the top of `.github/workflows/release.yml`).

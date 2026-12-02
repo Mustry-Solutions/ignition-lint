@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Changed the module id to `org.ignitionlint.IgnitionLint`; uninstall the 0.1.0-beta.1 module before installing this one.
 - Changed release builds to bundle the iglint binaries of the same release.
+- Changed release builds to sign the module with Mustry Solutions BV's DigiCert code signing certificate; a gateway asks once to accept the new certificate.
 
 ### Fixed
 
