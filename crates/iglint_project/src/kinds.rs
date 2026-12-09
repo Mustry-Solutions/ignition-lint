@@ -189,6 +189,12 @@ impl ResourceKind {
             ("com.inductiveautomation.sqlbridge", "transaction-groups") => K::TransactionGroup,
             ("com.inductiveautomation.eventstream", "event-streams") => K::EventStream,
             ("com.inductiveautomation.historian", "historian-provider") => K::HistorianProvider,
+            // Settings that Ignition 2027 writes on every gateway.
+            (
+                "com.inductiveautomation.historian",
+                "core-database-config" | "datalinks-settings",
+            )
+            | ("com.inductiveautomation.catalyst.core", "ai-settings") => K::GatewaySetting,
             ("com.inductiveautomation.opcua", "device") => K::OpcDevice,
             ("com.inductiveautomation.opcua", _)
             | ("com.inductiveautomation.eam", _)
@@ -777,6 +783,16 @@ mod tests {
             ResourceKind::from_type("ignition", "user-source"),
             ResourceKind::GatewaySetting
         );
+        for (module, kind) in [
+            ("com.inductiveautomation.historian", "core-database-config"),
+            ("com.inductiveautomation.historian", "datalinks-settings"),
+            ("com.inductiveautomation.catalyst.core", "ai-settings"),
+        ] {
+            assert_eq!(
+                ResourceKind::from_type(module, kind),
+                ResourceKind::GatewaySetting
+            );
+        }
         assert_eq!(ResourceKind::from_type("x.y", "z"), ResourceKind::Unknown);
         assert_eq!(
             FileKind::of_resource_file(ResourceKind::WebDev, "doGet.py"),

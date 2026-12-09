@@ -17,6 +17,12 @@ from 0.1.0 on.
 
 ### Fixed
 
+- On an Ignition 2027 gateway, fixes that need the closed world (such as
+  `VIEW015` and `SCR102`) are safe again: the settings Ignition 2027 writes on
+  every gateway (`com.inductiveautomation.historian` `core-database-config`
+  and `datalinks-settings`, `com.inductiveautomation.catalyst.core`
+  `ai-settings`) are known gateway settings, not resources that may hold code.
+
 - `SEC002` no longer reports a script `token` name or dict key, or one
   such as `styleToken` or `theme_token`, whose value reads as words, such
   as `{"token": "state-off"}`: that is a Perspective theme or style token
