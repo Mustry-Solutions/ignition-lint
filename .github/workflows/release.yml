@@ -214,7 +214,8 @@ jobs:
   # The Ignition module (editors/ignition), bundling the archives built
   # above. It is signed when the DigiCert KeyLocker secrets are set
   # (SM_HOST, SM_API_KEY, SM_CLIENT_CERT_FILE_B64, SM_CLIENT_CERT_PASSWORD,
-  # SM_CODE_SIGNING_CERT_FILE_B64, SM_KEYPAIR_ALIAS) and unsigned otherwise.
+  # SM_KEYPAIR_ALIAS) and unsigned otherwise. KeyLocker supplies the public
+  # signing certificate chain unless SM_CODE_SIGNING_CERT_FILE_B64 is set.
   # The repository variable MODULE_ID sets the module id
   # (default org.ignitionlint.IgnitionLint).
   # One modl per Ignition line: a 2027 gateway faults modules built for 8.x.
@@ -270,9 +271,21 @@ jobs:
           SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
           SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
           SM_CODE_SIGNING_CERT_FILE_B64: ${{ secrets.SM_CODE_SIGNING_CERT_FILE_B64 }}
+          SM_KEYPAIR_ALIAS: ${{ secrets.SM_KEYPAIR_ALIAS }}
         run: |
-          echo "$SM_CLIENT_CERT_FILE_B64" | base64 -d > "$RUNNER_TEMP/client-cert.p12"
-          echo "$SM_CODE_SIGNING_CERT_FILE_B64" | base64 -d > "$RUNNER_TEMP/code-signing.crt"
+          export SM_CLIENT_CERT_FILE="$RUNNER_TEMP/client-cert.p12"
+          printf '%s' "$SM_CLIENT_CERT_FILE_B64" | base64 -d > "$SM_CLIENT_CERT_FILE"
+          test -s "$SM_CLIENT_CERT_FILE"
+          if [[ -n "$SM_CODE_SIGNING_CERT_FILE_B64" ]]; then
+            printf '%s' "$SM_CODE_SIGNING_CERT_FILE_B64" | base64 -d > "$RUNNER_TEMP/code-signing.crt"
+          else
+            smctl certificate download --keypair-alias "$SM_KEYPAIR_ALIAS" --chain \
+              --format pem --out "$RUNNER_TEMP" --name code-signing.crt
+          fi
+          test -s "$RUNNER_TEMP/code-signing.crt" || {
+            echo "::error::Missing public code-signing certificate chain."
+            exit 1
+          }
           # Read by the KeyLocker PKCS#11 library.
           mkdir -p ~/.signingmanager
           {
@@ -323,9 +336,20 @@ jobs:
           fi
           mkdir -p dist
           if [[ "$SIGN" == true ]]; then
-            unzip -l build/Ignition-Lint.modl | grep -q certificates.p7b || {
-              echo "build/Ignition-Lint.modl is not signed"; exit 1; }
-            cp build/Ignition-Lint.modl "dist/Ignition-Lint$SUFFIX-$version.modl"
+            # Confirm the packaged certificate can verify a module signature.
+            modl=build/Ignition-Lint.modl
+            unzip -p "$modl" certificates.p7b > "$RUNNER_TEMP/module-certificates.p7b"
+            openssl pkcs7 -in "$RUNNER_TEMP/module-certificates.p7b" -print_certs \
+              -out "$RUNNER_TEMP/module-certificates.pem" ||
+              openssl pkcs7 -inform DER -in "$RUNNER_TEMP/module-certificates.p7b" -print_certs \
+                -out "$RUNNER_TEMP/module-certificates.pem"
+            openssl x509 -in "$RUNNER_TEMP/module-certificates.pem" -pubkey -noout \
+              > "$RUNNER_TEMP/module-signing-key.pem"
+            unzip -p "$modl" signatures.properties |
+              sed -n 's|^/module.xml=||p' | base64 -d > "$RUNNER_TEMP/module-xml.sig"
+            unzip -p "$modl" module.xml | openssl dgst -sha256 \
+              -verify "$RUNNER_TEMP/module-signing-key.pem" -signature "$RUNNER_TEMP/module-xml.sig"
+            cp "$modl" "dist/Ignition-Lint$SUFFIX-$version.modl"
           else
             cp build/Ignition-Lint.unsigned.modl "dist/Ignition-Lint$SUFFIX-$version.unsigned.modl"
           fi
