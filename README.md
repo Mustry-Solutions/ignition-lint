@@ -460,7 +460,7 @@ joined, and ignition-lint is now a collaboration that Mustry maintains. The
 The former name still works where it was configured: `iglint.toml`,
 `.iglint.toml`, `[tool.iglint]` in `pyproject.toml`,
 `.iglint-baseline.json` and `# iglint: ignore[...]` comments are read, and
-the current names win when both exist.
+a current standalone TOML file takes precedence over a former standalone file in the same directory. Standalone files take precedence over `pyproject.toml`, where `[tool.ignition-lint]` wins over `[tool.iglint]`.
 
 ## Contributing
 

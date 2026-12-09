@@ -24,7 +24,8 @@ you save it.
   fix as an undoable edit. Fixes the linter marks unsafe are labeled "may change behavior".
   **Fix all**, shown when there are safe fixes, applies only those. Save the project to keep a
   fix.
-- **Suppress.** Right-click a script finding to add `# ignition-lint: ignore[CODE]` to its line.
+- **Suppress.** Right-click a script finding to add `# iglint: ignore[CODE]` to its line. The Designer
+  writes this marker so gateways with either binary version can read it.
 - **Rule documentation.** Right-click a finding for the rule's documentation from the bundled
   linter.
 - **Status bar and Project Browser.** The status bar shows the project's error and warning counts

@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Environment, needsRestart, readSettings, resolveServerPath, serverSettings } from "../src/config";
+import { Environment, needsRestart, readSettings, resolveServerPath, serverFixAllCommand, serverSettings } from "../src/config";
 
 function env(files: string[], overrides: Partial<Environment> = {}): Environment {
   return {
@@ -54,6 +54,15 @@ test("settings defaults and validation", () => {
     scope: "workspace",
     unsafeFixes: false,
   });
+});
+
+test("Fix All uses a command advertised by the server", () => {
+  assert.equal(serverFixAllCommand(["iglint.applyFixAll"]), "iglint.applyFixAll");
+  assert.equal(
+    serverFixAllCommand(["iglint.applyFixAll", "ignitionLint.applyFixAll"]),
+    "ignitionLint.applyFixAll",
+  );
+  assert.equal(serverFixAllCommand(["other.command"]), undefined);
 });
 
 test("restart only for the binary and its arguments", () => {

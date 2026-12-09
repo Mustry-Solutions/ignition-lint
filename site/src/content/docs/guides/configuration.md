@@ -11,9 +11,11 @@ ignition-lint searches for a configuration file starting at the first linted pat
 
 1. `ignition-lint.toml`
 2. `.ignition-lint.toml`
-3. `pyproject.toml`, if it has a `[tool.ignition-lint]` table
+3. `iglint.toml`
+4. `.iglint.toml`
+5. `pyproject.toml`, if it has a `[tool.ignition-lint]` or `[tool.iglint]` table
 
-The first file found is used. If none is found, ignition-lint looks for an ign-lint `rule_config.json` the same way and reads it with a deprecation warning (see [Migrating from ign-lint](/guides/migrating-from-ign-lint/)). Without any file, the defaults apply.
+The first file found is used. If `pyproject.toml` contains both tables, `[tool.ignition-lint]` takes precedence. If none is found, ignition-lint looks for an ign-lint `rule_config.json` the same way and reads it with a deprecation warning (see [Migrating from ign-lint](/guides/migrating-from-ign-lint/)). Without any file, the defaults apply.
 
 On the command line, `--config FILE` uses that file instead of searching, and `--isolated` ignores every configuration file. A file given with `--config` that lies outside the Git work tree of the linted paths only selects settings; it does not change which projects form the workspace.
 

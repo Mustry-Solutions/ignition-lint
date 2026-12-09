@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Lowered the required Ignition version to 8.3.3.
-- Changed the linter's name to ignition-lint (it was iglint). Builds that bundle an ignition-lint release write `# ignition-lint: ignore[...]` suppressions; `# iglint: ignore[...]` comments are still recognised, and `ignition-lint.toml`, `.ignition-lint.toml` and `.ignition-lint-baseline.json` are watched next to the former names.
+- Changed the linter's name to ignition-lint (it was iglint). The Designer recognises both suppression markers and writes `# iglint: ignore[...]` for compatibility with older binary overrides. The files `ignition-lint.toml`, `.ignition-lint.toml` and `.ignition-lint-baseline.json` are watched alongside the former names.
 - Changed the module id to `org.ignitionlint.IgnitionLint`; uninstall the 0.1.0-beta.1 module before installing this one.
 - Changed release builds to bundle the iglint binaries of the same release.
 

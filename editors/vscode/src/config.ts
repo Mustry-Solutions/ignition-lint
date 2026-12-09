@@ -40,6 +40,11 @@ export function serverSettings(settings: Settings): ServerSettings {
   return { run: settings.run, scope: settings.scope, unsafeFixes: settings.unsafeFixes };
 }
 
+/** Selects Fix All for either a current or an explicitly configured older server. */
+export function serverFixAllCommand(commands: readonly string[] = []): string | undefined {
+  return ["ignitionLint.applyFixAll", "iglint.applyFixAll"].find((command) => commands.includes(command));
+}
+
 /** What the resolver may look at, injected for tests. */
 export interface Environment {
   platform: NodeJS.Platform;

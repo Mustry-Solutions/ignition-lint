@@ -3,12 +3,10 @@ package org.ignitionlint.designer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import org.ignitionlint.common.IgnitionLintConstants;
 import org.junit.jupiter.api.Test;
 
 class FixerTest {
-    /** The marker the Designer writes: the bundled linter's name. */
-    private static final String MARK = "# " + IgnitionLintConstants.LINTER_NAME + ": ";
+    private static final String MARK = "# iglint: ";
 
     @Test
     void appendsASuppressionToTheLine() {
@@ -31,9 +29,9 @@ class FixerTest {
     }
 
     @Test
-    void joinsASuppressionWithTheCurrentMarker() {
+    void convertsTheCurrentMarkerWhenJoiningASuppression() {
         assertEquals(
-                "x = y  # ignition-lint: ignore[SCR101, SCR103]\n",
+                "x = y  # iglint: ignore[SCR101, SCR103]\n",
                 Fixer.withSuppression("x = y  # ignition-lint: ignore[SCR101]\n", 1, "SCR103"));
     }
 

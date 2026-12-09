@@ -8,7 +8,7 @@ import {
   ServerOptions,
 } from "vscode-languageclient/node";
 
-import { Settings, needsRestart, readSettings, resolveServerPath, serverSettings } from "./config";
+import { Settings, needsRestart, readSettings, resolveServerPath, serverFixAllCommand, serverSettings } from "./config";
 
 const SECTION = "ignitionLint";
 // Settings of the extension's former name (`iglint.*`), read when the
@@ -123,10 +123,13 @@ async function fixAll(): Promise<void> {
   if (client === undefined || editor === undefined) {
     return;
   }
-  const uri = editor.document.uri.toString();
+  const command = serverFixAllCommand(client.initializeResult?.capabilities.executeCommandProvider?.commands);
+  if (command === undefined) {
+    return;
+  }
   const applied = await client.sendRequest("workspace/executeCommand", {
-    command: "ignitionLint.applyFixAll",
-    arguments: [uri],
+    command,
+    arguments: [editor.document.uri.toString()],
   });
   if (applied !== true) {
     void vscode.window.showInformationMessage("ignition-lint: nothing to fix.");
@@ -152,7 +155,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       } else if (client !== undefined) {
         settings = next;
         await client.sendNotification("workspace/didChangeConfiguration", {
-          settings: { ignitionLint: serverSettings(next) },
+          settings: serverSettings(next),
         });
       }
     }),
