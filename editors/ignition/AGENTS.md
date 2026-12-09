@@ -106,8 +106,11 @@ docker compose restart gateway                # after each ./gradlew build
 
   The overlay publishes port 8088 and replaces the dev stack's container (same compose project).
   `IGNITION_LINT_TOKEN` and `GATEWAY_URL` point the tests at another gateway.
-- Designer behaviour is verified on a real Designer against the dev stack before merge. Local
-  proof goes in `.testing/` (gitignored).
+- Verify Designer behaviour before merge with the
+  [BW Designer automation harness](https://github.com/bw-design-group/ignition.modules.test-framework/tree/main/tools/designer-harness).
+  Run it in an isolated Linux environment against a dev gateway with the candidate module and a
+  writable copy of the `examples/projects/` directory, which contains `LintDemo`. Follow the [Designer smoke test](README.md#designer-smoke-test)
+  and keep the result in the module's gitignored `.testing/` directory.
 
 ## Architecture
 

@@ -152,6 +152,34 @@ shared Traefik proxy. `examples/projects/LintDemo` is mounted live: each of its 
 a known finding. Gateway contract tests are in `tests/ci` and run against the CI compose overlay;
 see `AGENTS.md`.
 
+### Designer smoke test
+
+Use the [BW Designer automation harness](https://github.com/bw-design-group/ignition.modules.test-framework/tree/main/tools/designer-harness)
+for changes to the Problems panel, navigation, fixes or suppression. It starts a real Designer
+on a virtual display. Access to the private BW repository is required to fetch `designer.sh`.
+
+Start a separate development gateway with the candidate module. Mount a writable copy of
+`examples/projects/` if the test saves resources. Set `GATEWAY_URL` to the address reachable from the
+Linux test environment, such as the gateway's service name when both run on a Docker network.
+
+```bash
+export GATEWAY_URL=http://gateway:8088  # replace with the dev gateway URL
+export DESIGNER_PROJECT=LintDemo
+bash ./designer.sh deps
+bash ./designer.sh full "$DESIGNER_PROJECT"
+bash ./designer.sh shot before
+```
+
+Run `full` in a dedicated container or VM because it stops existing Designer processes in its environment. On an ARM host, use an
+x86-64 Linux container if the gateway supplies the x86-64 Designer runtime.
+
+Use `windows` to confirm that `LintDemo` is open. Read the fresh screenshot before calling
+`click`, `dblclick` or `key`. For a suppression smoke test, open the relevant script finding in
+Problems, choose **Suppress** from its context menu, and save the project. Verify that the result
+appears in the saved script and the finding clears. Record the module commit, result and relevant
+screenshots in `editors/ignition/.testing/` relative to the repository root. See the upstream
+[command reference and coordinate caveats](https://github.com/bw-design-group/ignition.modules.test-framework/blob/main/tools/designer-harness/README.md).
+
 ## Troubleshooting
 
 - **The status bar says "Lint unavailable".** The gateway log has a line starting "The linter is
