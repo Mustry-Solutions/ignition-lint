@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Regenerates the Ignition facts in crates/iglint_stubs from scratch:
+# Regenerates the Ignition facts in crates/ignition_lint_stubs from scratch:
 #
-#   1. starts a throwaway gateway container (iglint-stubs-gen) from the
+#   1. starts a throwaway gateway container (ignition-lint-stubs-gen) from the
 #      inductiveautomation/ignition:8.3.3 image with the project in
 #      stubs-gen/project, whose WebDev endpoint runs posted Jython;
 #   2. dumps the gateway-scope system.* API, the expression functions (the
@@ -12,34 +12,34 @@
 #      client/designer bytecode (registrations.py) and replays them inside the
 #      gateway without running any client code (introspect/scopes.py);
 #   4. removes the container, normalizes the dumps into
-#      crates/iglint_stubs/data/*.json (normalize.py), generates
-#      crates/iglint_stubs/src/generated.rs (codegen.py) and compares the result
+#      crates/ignition_lint_stubs/data/*.json (normalize.py), generates
+#      crates/ignition_lint_stubs/src/generated.rs (codegen.py) and compares the result
 #      with ignition-devs/ignition-api (crosscheck.py -> CROSSCHECK.md).
 #
 #   stubs-gen/run.sh            full run
 #   stubs-gen/run.sh --keep     leave the container running afterwards
 #   stubs-gen/run.sh --offline  skip the gateway, reuse stubs-gen/out
 #   stubs-gen/run.sh --vetted   only regenerate the vetted-code tables
-#                               (crates/iglint_python_semantic/src/generated/
+#                               (crates/ignition_lint_python_semantic/src/generated/
 #                               vetted_generated.rs), from gen_vetted.py and
-#                               crates/iglint_stubs/data/system.json; needs no
+#                               crates/ignition_lint_stubs/data/system.json; needs no
 #                               gateway, just the image's Jython and jars
 #
-# Environment: IGLINT_STUBS_IMAGE (default inductiveautomation/ignition:8.3.3),
-# IGLINT_STUBS_PORT (default 18089), IGLINT_IGNITION_API (an existing
+# Environment: IGNITION_LINT_STUBS_IMAGE (default inductiveautomation/ignition:8.3.3),
+# IGNITION_LINT_STUBS_PORT (default 18089), IGNITION_LINT_IGNITION_API (an existing
 # ignition-api checkout; default: shallow clone of branch 8.3 into a temp dir).
 # Requires docker, curl, git and python3. Only the container named
-# iglint-stubs-gen is created or removed.
+# ignition-lint-stubs-gen is created or removed.
 set -euo pipefail
-[[ -n "${IGLINT_STUBS_TRACE:-}" ]] && set -x
+[[ -n "${IGNITION_LINT_STUBS_TRACE:-}" ]] && set -x
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-image="${IGLINT_STUBS_IMAGE:-inductiveautomation/ignition:8.3.3}"
-name="iglint-stubs-gen"
-port="${IGLINT_STUBS_PORT:-18089}"
-url="http://127.0.0.1:$port/system/webdev/iglint-stubs/exec"
-crate="$root/crates/iglint_stubs"
+image="${IGNITION_LINT_STUBS_IMAGE:-inductiveautomation/ignition:8.3.3}"
+name="ignition-lint-stubs-gen"
+port="${IGNITION_LINT_STUBS_PORT:-18089}"
+url="http://127.0.0.1:$port/system/webdev/ignition-lint-stubs/exec"
+crate="$root/crates/ignition_lint_stubs"
 raw="$here/out"
 keep=0
 offline=0
@@ -60,9 +60,9 @@ if [[ $vetted -eq 1 ]]; then
   vwork="$(mktemp -d)"
   chmod 777 "$vwork"
   cp "$here/gen_vetted.py" "$vwork/"
-  cp "$root/crates/iglint_python_semantic/src/vetted.rs" "$vwork/vetted.rs"
+  cp "$root/crates/ignition_lint_python_semantic/src/vetted.rs" "$vwork/vetted.rs"
   cp "$crate/data/system.json" "$vwork/system.json"
-  vcontainer="iglint-vetted-gen-$$"
+  vcontainer="ignition-lint-vetted-gen-$$"
   trap 'docker rm -f "$vcontainer" >/dev/null 2>&1 || true; rm -rf "$vwork"' EXIT
   docker run --rm --name "$vcontainer" -v "$vwork":/g --entrypoint sh "$image" -c '
     CP=$(ls /usr/local/bin/ignition/lib/core/common/*.jar | tr "\n" ":")
@@ -72,8 +72,8 @@ if [[ $vetted -eq 1 ]]; then
       -Dpython.console.encoding=UTF-8 \
       org.python.util.jython /g/gen_vetted.py /g/vetted.rs /g/system.json /g/vetted_generated.rs'
   cp "$vwork/vetted_generated.rs" \
-    "$root/crates/iglint_python_semantic/src/generated/vetted_generated.rs"
-  echo "wrote crates/iglint_python_semantic/src/generated/vetted_generated.rs" >&2
+    "$root/crates/ignition_lint_python_semantic/src/generated/vetted_generated.rs"
+  echo "wrote crates/ignition_lint_python_semantic/src/generated/vetted_generated.rs" >&2
   exit 0
 fi
 
@@ -156,7 +156,7 @@ echo "normalizing ..." >&2
 python3 -I "$here/normalize.py" "$raw" "$crate/data"
 python3 -I "$here/codegen.py" "$crate/data" "$crate/src/generated.rs"
 
-api="${IGLINT_IGNITION_API:-}"
+api="${IGNITION_LINT_IGNITION_API:-}"
 if [[ -z "$api" ]]; then
   api="$work/ignition-api"
   git clone --quiet --depth 1 --branch 8.3 https://github.com/ignition-devs/ignition-api "$api"

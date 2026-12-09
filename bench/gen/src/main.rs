@@ -1,4 +1,4 @@
-//! `iglint-bench-gen`: writes a synthetic Ignition 8.3 repository (projects
+//! `ignition-lint-bench-gen`: writes a synthetic Ignition 8.3 repository (projects
 //! plus gateway configuration) with a given number of Perspective views.
 //! Output is a pure function of `--views`, `--seed` and `--defects`.
 
@@ -38,7 +38,7 @@ impl Size {
 
 /// Generate a synthetic Ignition 8.3 corpus for benchmarks.
 #[derive(Debug, Parser)]
-#[command(name = "iglint-bench-gen")]
+#[command(name = "ignition-lint-bench-gen")]
 struct Args {
     /// Output directory (must not exist, or be empty, unless --force).
     #[arg(long, short)]

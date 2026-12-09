@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the `\N{...}` name table of iglint_python from the ucnhash
-# table of IA's Jython (crates/iglint_python/src/unicode_names/table.bin and
+# Regenerates the `\N{...}` name table of ignition_lint_python from the ucnhash
+# table of IA's Jython (crates/ignition_lint_python/src/unicode_names/table.bin and
 # table.rs). See jython_unicode_names.py.
 #
 # usage: oracle/generate-unicode-names.sh [NAMES_TSV]
@@ -8,13 +8,13 @@
 #   NAMES_TSV  optional file that gets every accepted name with its code point
 #
 # Needs Docker and the inductiveautomation/ignition image (override with
-# IGLINT_ORACLE_IMAGE).
+# IGNITION_LINT_ORACLE_IMAGE).
 set -euo pipefail
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-dest="$here/../crates/iglint_python/src/unicode_names"
+dest="$here/../crates/ignition_lint_python/src/unicode_names"
 work="$(mktemp -d)"
-container="iglint-oracle-$$-unicode-names"
+container="ignition-lint-oracle-$$-unicode-names"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$work"

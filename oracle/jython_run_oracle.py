@@ -5,8 +5,8 @@
 # compile error, or what it printed, the exception it raised (with the
 # line), and the values of its globals. Two sources that give the same
 # record behave the same for every observation the records cover; the
-# layout-fix differential test compares sources before and after iglint's
-# safe fixes with it (crates/iglint_linter/tests/layout_fix_oracle.rs).
+# layout-fix differential test compares sources before and after ignition-lint's
+# safe fixes with it (crates/ignition_lint_linter/tests/layout_fix_oracle.rs).
 #
 # usage: jython jython_run_oracle.py LIST_FILE OUTPUT_FILE
 #

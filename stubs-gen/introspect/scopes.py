@@ -22,7 +22,7 @@ from com.inductiveautomation.ignition.common.script import ScriptManager
 from com.inductiveautomation.ignition.common.script.hints import PropertiesFileDocProvider
 
 IGNITION = "/usr/local/bin/ignition"
-JAR_DIR = IGNITION + "/temp/iglint-stubs-jars"
+JAR_DIR = IGNITION + "/temp/ignition-lint-stubs-jars"
 
 CORE_REGISTRARS = {
     "client": [
@@ -123,7 +123,7 @@ def _registrations_for(scope):
 
 
 def build_scope(scope, loader, unsafe):
-    sm = ScriptManager("iglint-" + scope)
+    sm = ScriptManager("ignition-lint-" + scope)
     log = []
     for r in _registrations_for(scope):
         kind, cname = _module_object(r["candidates"])

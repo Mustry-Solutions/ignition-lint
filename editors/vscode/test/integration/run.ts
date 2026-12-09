@@ -5,16 +5,16 @@ import { runTests } from "@vscode/test-electron";
 
 async function main(): Promise<void> {
   const extension = path.resolve(__dirname, "../../..");
-  const executable = process.platform === "win32" ? "iglint.exe" : "iglint";
-  const binary = path.resolve(process.env.IGLINT_TEST_BINARY ?? path.join(extension, "../../target/debug", executable));
+  const executable = process.platform === "win32" ? "ignition-lint.exe" : "ignition-lint";
+  const binary = path.resolve(process.env.IGNITION_LINT_TEST_BINARY ?? path.join(extension, "../../target/debug", executable));
   await fs.access(binary);
-  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), "iglint-vscode-"));
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), "ignition-lint-vscode-"));
   try {
     const project = path.join(workspace, "projects/demo");
     const view = path.join(project, "com.inductiveautomation.perspective/views/Main");
     await fs.mkdir(view, { recursive: true });
     await fs.mkdir(path.join(workspace, ".vscode"));
-    await fs.writeFile(path.join(workspace, ".vscode/settings.json"), JSON.stringify({ "iglint.path": binary }));
+    await fs.writeFile(path.join(workspace, ".vscode/settings.json"), JSON.stringify({ "ignitionLint.path": binary }));
     await fs.writeFile(path.join(project, "project.json"), JSON.stringify({ title: "Demo", enabled: true }));
     await fs.writeFile(path.join(view, "view.json"), JSON.stringify({
       custom: { value: 1 },
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
       },
     }));
     await runTests({
-      vscodeExecutablePath: process.env.IGLINT_VSCODE_EXECUTABLE,
+      vscodeExecutablePath: process.env.IGNITION_LINT_VSCODE_EXECUTABLE,
       extensionDevelopmentPath: extension,
       extensionTestsPath: path.join(__dirname, "smoke.js"),
       launchArgs: [

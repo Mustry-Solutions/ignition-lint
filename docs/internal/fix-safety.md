@@ -1,10 +1,10 @@
 # Fix safety
 
 A fix is **safe** (applied by `--fix`) only when it cannot change what the
-project does in Ignition 8.3 / Jython 2.7, with the information iglint has.
+project does in Ignition 8.3 / Jython 2.7, with the information ignition-lint has.
 When safety cannot be proven, the fix is **unsafe** (applied only with
 `--unsafe-fixes`) or not offered. A fix whose purpose is to change
-behaviour (to repair a bug) is unsafe by definition: iglint cannot prove the
+behaviour (to repair a bug) is unsafe by definition: ignition-lint cannot prove the
 author meant the repaired version.
 
 Things that can make an innocent-looking edit change behaviour, checked for
@@ -16,7 +16,7 @@ every fix below:
   resources as `pkg.mod.name`, statically (project index) or dynamically
   (`getattr`, module used as a value, `runScript` with a computed name);
 * `__all__`, and dynamic access inside the script: the introspection
-  routes of `iglint_python_semantic::dynamic` (frame, traceback, code,
+  routes of `ignition_lint_python_semantic::dynamic` (frame, traceback, code,
   generator, function and class attributes named in source or in a string
   literal; reflective accessors with a computed name or used as values;
   computed format strings; the interpreter and reflection APIs), and any
@@ -57,7 +57,7 @@ code withholds every safe fix that depends on what code can read.**
 
 Three mechanisms carry it:
 
-1. **Vetted code** (`iglint_python_semantic::vetted`, default deny). A
+1. **Vetted code** (`ignition_lint_python_semantic::vetted`, default deny). A
    script or library module keeps the safe fixes of `SCR102`, `VIEW015`
    and `NAME001` only when every import, builtin and module attribute it
    uses is on the allowlist below, every import that is not is a project
@@ -83,7 +83,7 @@ Three mechanisms carry it:
    `VIEW015` and `NAME001` (`script_facts/access.rs`) enumerates the
    understood uses of components and properties and treats every other
    use as reading and writing everything; every introspection route of
-   `iglint_python_semantic::dynamic` withholds the safe fixes that depend
+   `ignition_lint_python_semantic::dynamic` withholds the safe fixes that depend
    on what code reads, and the routes that read or write names by
    themselves also make every scope of the module read its locals and
    write its globals (see "Frame routes: findings and fixes"); callee
@@ -149,7 +149,7 @@ Parts of the vetted-code guard are measured, not hand-listed, because a
 name list for each was defeated or could not be checked. They are generated inside the Ignition
 8.3.3 image by `stubs-gen/gen_vetted.py` (run `stubs-gen/run.sh --vetted`,
 which needs only the image's Jython, jars and reflection, not a gateway)
-into `crates/iglint_python_semantic/src/generated/vetted_generated.rs`. The
+into `crates/ignition_lint_python_semantic/src/generated/vetted_generated.rs`. The
 test `generated_tables_match_vetted_inputs` fails if the vetted module
 list, the Java class or package lists or the stubs build changes without
 regenerating, and `vetted_names_exist_in_the_image` that every vetted
@@ -189,7 +189,7 @@ class, package and module was measured to exist.
      package;
   3. the Java types that `system.*` functions return and `system.*`
      objects have, in every scope, as recorded in
-     `crates/iglint_stubs/data/system.json` from a live gateway; a
+     `crates/ignition_lint_stubs/data/system.json` from a live gateway; a
      Python-level name there (`list`, `Dataset`, `any`, ...) stands for
      every Java type `stubs-gen/normalize.py` writes as that name, and the
      `system.bacnet.*` classes for every public class of
@@ -218,7 +218,7 @@ class, package and module was measured to exist.
   among the names are `module`, `interfaces` and `classes` (class
   proxies), `argslist` (reflected functions), `getColumnTypes` (datasets),
   `getScriptManager` (the gateway context) and `type` (alarm properties).
-  `iglint_python_semantic::dynamic` treats any of them, named on a value
+  `ignition_lint_python_semantic::dynamic` treats any of them, named on a value
   or as an identifier in a string literal in a sink position (see "String
   sinks" below), as introspective and fails closed. Jython's lookups by name on such Java-backed values (`invoke`,
   `__findattr__`, `__findattr_ex__`) are reflective accessors, understood
@@ -313,7 +313,7 @@ class, package and module was measured to exist.
   its declared type: a page or session, a view or component, a property
   tree, `Object`/`PyObject`, or a value), `PERSPECTIVE_PROPERTY_TYPES`
   and `PERSPECTIVE_DELEGATE_MEMBERS`, exposed by
-  `iglint_python_semantic::perspective`. The access analysis classifies
+  `ignition_lint_python_semantic::perspective`. The access analysis classifies
   each member and `every_measured_perspective_member_is_classified`
   fails on a member it does not: on a page or session, members that
   return views, pages or components reach other views (the session
@@ -612,7 +612,7 @@ reaches it, and `oracle/scope/` records that decision from the bytecode
 Jython generates (`PyFrame.getname`, `getglobal`, `getlocal`, `getderef`
 and their store and delete forms, with the spelling the code uses, and
 every attribute name). The model's own view of the same program
-(`iglint_python_semantic::scope_dump`, built from its references and
+(`ignition_lint_python_semantic::scope_dump`, built from its references and
 bindings) must match it: the `scope_oracle` test replays a stratified
 sample and hand-written cases; `oracle/scope/run.sh random` runs a fresh
 batch of generated programs (class bodies at module level, in functions
@@ -725,7 +725,7 @@ function in `f`). A route there is the first hop of a chain that could
 end in a frame, which matters for a fix that must be safe whatever the
 code does, but it does not make a finding likely false.
 
-The routes of `iglint_python_semantic::dynamic` are therefore split
+The routes of `ignition_lint_python_semantic::dynamic` are therefore split
 (`dynamic::Route`). Every route of either kind (`dynamic::frame_escape`,
 `SemanticModel::frame_escape`) makes the safe fixes that depend on what
 code reads unsafe, exactly as before: `SCR102`'s fix names the route as
@@ -836,7 +836,7 @@ the module's names they have:
   module binds wins, measured): modules `code`, `dict`, `getCode`,
   `getDict`, `getName`, `getPath`, `loadModule`, `name`, `path`,
   `reloadModule`, `setCode`, `setName`, `toString`
-  (`iglint_project::library::MODULE_OBJECT_MEMBERS`); packages, when the
+  (`ignition_lint_project::library::MODULE_OBJECT_MEMBERS`); packages, when the
   package has no child of that name, `clear`, `dict`, `getDict`,
   `getName`, `name`, `setDict`, `setName`, `toString`
   (`PACKAGE_OBJECT_MEMBERS`).
@@ -936,7 +936,7 @@ object, its type and `object`, and every public Java method, field and
 bean property of the classes, that `getattr` finds), the same for a
 function, an old-style and a new-style class, their methods (bound and
 unbound) and instances and a generator object, and runs 80 routes
-(`crates/iglint_linter/tests/fixtures/library-routes/routes.cases`:
+(`crates/ignition_lint_linter/tests/fixtures/library-routes/routes.cases`:
 special attributes, Jython's accessors, `getattr`, `hasattr`, `setattr`,
 `delattr`, `vars`, `dir`, `operator.attrgetter` and `methodcaller`,
 `object` and `type` accessors, `types.ModuleType`, `super`, `copy`,
@@ -974,7 +974,7 @@ others did not (usage counts, `REF002`, `REF003`, stores, rebinding,
 vetting, the language server's dependencies), so they disagreed.
 
 Measured with Ignition's ScriptManager on 8.3.3
-(`crates/iglint_linter/tests/fixtures/library-routes/chains.cases`, 38
+(`crates/ignition_lint_linter/tests/fixtures/library-routes/chains.cases`, 38
 chains, `oracle/run-oracle.sh --library-routes`): a library module's
 import of another library module, package or name binds that object
 (`from lib import util` with `lib` a `ScriptPackage`, `import lib.util as
@@ -1045,7 +1045,7 @@ Tests: the oracle replay `every_chain_through_library_imports_counts`
 view: what the path uses keeps its import and function, `AttributeError`
 and `TypeError` are reported by `REF002` and `REF003`, what a path may
 reach but not follow keeps no safe fix); the property test
-`library_paths_resolve_like_jython` (`iglint_project`, 400 generated
+`library_paths_resolve_like_jython` (`ignition_lint_project`, 400 generated
 libraries with imports, aliases, packages, names, star imports,
 ambiguous names and cycles, and paths through them, against a model of
 the resolution: every name read is counted, and `resolve_library`,
@@ -1262,7 +1262,7 @@ any module's names and, through `sys._current_frames()`, any frame's
 locals, including a function-local import and a component held in a
 running view script. So "unknown code" for the safe-fix guard is not only
 `vetted::unknown_code`: a script with any frame or interpreter route
-(`iglint_python_semantic::dynamic`'s escape routes) counts too, recorded
+(`ignition_lint_python_semantic::dynamic`'s escape routes) counts too, recorded
 as `References::unknown_code` and surfaced as
 `ProjectIndex::has_any_unknown_code`. The Safe applicability of `SCR102`
 (module-level and function-local), `VIEW015` and `NAME001` requires the
@@ -1276,10 +1276,10 @@ world; there is no option to declare it complete while inheritable.
 
 **The workspace is found from the root, not from the linted paths.**
 Linting one file (the pre-commit hook passes the changed files, an editor
-opens one folder, `cd projects/A && iglint check --fix .`) analyses the
+opens one folder, `cd projects/A && ignition-lint check --fix .`) analyses the
 same workspace as linting the whole repository: every project and gateway
 collection below the workspace root of each linted path
-(`iglint_linter::discovery::workspace_roots`), and reports and fixes only
+(`ignition_lint_linter::discovery::workspace_roots`), and reports and fixes only
 the linted files. A gateway tag script that uses `m.os` keeps `import os`
 in `m` used, and a tag script that is not vetted makes the fix unsafe,
 whichever file is linted. The root of a path is the **outermost** of
@@ -1327,7 +1327,7 @@ inside (or equal to) a project or collection:
   A **linked work tree** is not nested in anything (review round 17,
   Opus). `git worktree add` makes a directory whose `.git` is a file
   that points at `<git dir>/worktrees/<name>`, a directory that holds a
-  `commondir` file (`iglint_project::workspace::git_top`); it is a
+  `commondir` file (`ignition_lint_project::workspace::git_top`); it is a
   checkout of its own, of another branch, wherever it lies. Before, a
   work tree in `.worktrees/feat` or `.claude/worktrees/x` of the main
   checkout had the main checkout as its root, whose walk skips hidden
@@ -1348,16 +1348,16 @@ inside (or equal to) a project or collection:
   tree. A work tree of a bare repository is a linked work tree like any
   other; the bare repository itself has no work tree. A `.git` file
   that cannot be read or does not point at a Git directory counts as a
-  repository. iglint reads the `.git` entries on disk only, not
+  repository. ignition-lint reads the `.git` entries on disk only, not
   `GIT_DIR` or `GIT_WORK_TREE`: a Git hook sets them and a shell does
-  not, and the root must not depend on how iglint is started. A work
+  not, and the root must not depend on how ignition-lint is started. A work
   tree with no `.git` entry at all (a bare repository checked out with
   `--work-tree`, dotfiles) is not a Git work tree for the search, so the
   configuration file and the working directory decide.
 
 **A root candidate must reach the linted path.** Each candidate above
 counts only when the workspace walk from it reaches the path's project
-or collection (`iglint_project::workspace::walk_reaches`): no directory
+or collection (`ignition_lint_project::workspace::walk_reaches`): no directory
 on the way is skipped by name (hidden, `node_modules`, `target`,
 `__pycache__`) or is a linked work tree before the walk finds a
 container. Otherwise the nearest candidate that does reach it is the
@@ -1373,7 +1373,7 @@ not reach anyway (`Workspace::unreached_container`, for example a
 language server folder whose walk skips the hidden directory of a file
 opened from it) gets no fix (`rules::vetting::gate_shared_files`, like a
 file behind a directory link), and `REF009` says "`<file>` is inside
-`<container>`, but the workspace walk did not reach it (...); iglint
+`<container>`, but the workspace walk did not reach it (...); ignition-lint
 lints it on its own, without the rest of its gateway, and offers no
 fixes for it", never that the gateway does not load it. The language
 server gives such a file a folder of its own, whose root reaches it.
@@ -1388,7 +1388,7 @@ root, the repository, as does `src/projects/A` next to
 `gateway/config/resources/core`. The language server finds the root of
 each workspace folder the same way. `--show-settings` prints the roots
 (`Workspace root:`). A consequence: a repository that is not an Ignition
-workspace but holds projects as test fixtures (iglint's own) is one
+workspace but holds projects as test fixtures (ignition-lint's own) is one
 workspace, so its fixtures share one closed world; the ign-lint parity
 test copies each fixture out of the work tree to lint it on its own.
 
@@ -1431,7 +1431,7 @@ a restart:
   `config-mode.json` and `tags.json` load as if they were copies. Hard
   links are the same file under two names.
 
-iglint matches this. The workspace walk does not follow symbolic links
+ignition-lint matches this. The workspace walk does not follow symbolic links
 to directories. A link anywhere inside a project or collection, a
 project or collection directory that is a link, and a link outside them
 that leads to a directory holding a project or collection (a probe
@@ -1520,7 +1520,7 @@ linted from the work tree's top, its own directory and outside gives the
 findings of a copy of the work tree made its own repository, and the
 main checkout's runs show none of its files),
 `files_below_skipped_directories_get_a_root_that_reaches_them`, the
-`iglint_project` tests of `workspace::tests`, and the language server
+`ignition_lint_project` tests of `workspace::tests`, and the language server
 tests `a_folder_inside_the_workspace_sees_the_whole_workspace` and
 `quick_fix_of_a_file_reached_through_a_link_is_unsafe` and
 `a_linked_work_tree_below_the_folder_is_its_own_workspace`, and
@@ -1580,7 +1580,7 @@ reason names the first such site in the workspace and the setting.
 **What counts** (`ProjectIndex::may_read_workspace_files`, from
 `References::reads_files`):
 
-* a possible access in vetted code (`iglint_python_semantic::file_reads`,
+* a possible access in vetted code (`ignition_lint_python_semantic::file_reads`,
   reported by `vetted::unknown_code` as `UnknownCode::file_read`). This is
   default deny, not a list of reads: every vetted facility that takes a
   path or a file descriptor counts unless **every** path argument is a
@@ -1763,7 +1763,7 @@ reason names the first such site in the workspace and the setting.
     `map(open, paths)`, `F = File`): what is done with it is not followed;
 * code that is not vetted or reads frames (`vetted::unknown_code`'s other
   uses, `dynamic::reads_frames`), imports that are neither vetted nor a
-  project library module, resources and expressions whose code iglint does
+  project library module, resources and expressions whose code ignition-lint does
   not read, and code hidden by a model problem: they may reach `open` under
   another name (`f_builtins`, `eval`, a module that is not vetted). Not
   code that only reaches other views (Perspective pages and sessions): it
@@ -1773,13 +1773,13 @@ reason names the first such site in the workspace and the setting.
 * every Vision client script (client event scripts): the Vision client's
   objects are not seeds of the measurement, so a Vision client script
   counts as a possible read. Vision windows and templates are resources
-  iglint does not read, so a workspace with Vision clients already counts;
+  ignition-lint does not read, so a workspace with Vision clients already counts;
   library code runs in a Vision client only when one of those exists.
 
 **An access is fine** only when each of its paths is a string literal, a
 concatenation of literals or `os.path.join` of literals, that
-`file_reads::outside_workspace` proves names no file iglint edits. Files
-iglint edits are resources, always below a module directory (`ignition`,
+`file_reads::outside_workspace` proves names no file ignition-lint edits. Files
+ignition-lint edits are resources, always below a module directory (`ignition`,
 or a module id, dotted for every module of 8.3) of a project
 (`.../projects/<name>/...`, or a project directory linted on its own) or a
 gateway collection (`.../config/resources/<collection>/...`), plus the
@@ -1844,7 +1844,7 @@ directories, where an administrator can make the same links.
 temporary file next to the target and renames it over the target,
 keeping its permissions (`engine::write_atomically`), so after the fix
 the directory holds the same names; the temporary name exists only
-while iglint runs. The rename makes a new inode (and, when iglint runs
+while ignition-lint runs. The rename makes a new inode (and, when ignition-lint runs
 as another user, a new owner). Listing and existence checks of
 workspace paths therefore do not observe a fix by themselves, but they
 count anyway under the default-deny rule above. Links are kept (review
@@ -1878,7 +1878,7 @@ Perspective hands out as data (`session.getProjectInfo()`: titles,
 page and view paths, which no fix changes).
 
 **The opt-in.** `[fix] assume-scripts-do-not-read-workspace-files = true`
-in `iglint.toml` (default `false`) declares that no code reads the files
+in `ignition-lint.toml` (default `false`) declares that no code reads the files
 of the workspace; checking that is the user's responsibility. It lifts
 only this gate: the closed-world conditions of `SCR102`, `VIEW015` and
 `NAME001` (code that is not vetted, frame readers, other views) still
@@ -1919,7 +1919,7 @@ an entry needs the same check on Jython.
 
 ### `system.*` functions that run code
 
-Every function of `crates/iglint_stubs` (678, all scopes) was audited for
+Every function of `crates/ignition_lint_stubs` (678, all scopes) was audited for
 "makes Python code from a run-time value run" and "looks up project code
 by a run-time name". Not vetted (`vetted::SYSTEM_RUNS_CODE`, unknown code
 on any use, called or not):
@@ -1998,7 +1998,7 @@ entries is the user's responsibility. `[fix] vetted-expression-functions`
 does the same for expression functions (below), case-insensitively. Both
 are part of the cache context.
 
-### Expressions and resources iglint does not read
+### Expressions and resources ignition-lint does not read
 
 Expressions run Python through `runScript(script, [pollRate],
 [args...])`, the only expression function of 8.3 that does. Measured
@@ -2023,7 +2023,7 @@ parser and `DefaultFunctionFactory`, review round 27):
 * Perspective's adds `self` (the element the expression belongs to), its
   `view`, `page` and `session` to the locals.
 
-So, in every expression iglint models (Perspective bindings and
+So, in every expression ignition-lint models (Perspective bindings and
 transforms, session properties, expression tags, derived tag getters and
 setters, bound tag and alarm properties;
 `script_facts::code_sources`):
@@ -2057,20 +2057,20 @@ of the module as a value).
 
 Expression functions the 8.3 gateway does not register (a third-party
 module's; Vision's `objectScript`, which exists only in Vision clients;
-a simulation module's functions that run Python) are code iglint does not
+a simulation module's functions that run Python) are code ignition-lint does not
 read: every call of one, in every modelled expression that parses, is
 unknown code and a possible file read with its site
 (`summary::unknown_expression_functions`), unless the project lists it
 under `[fix] vetted-expression-functions`. `BIND002`'s `extra-functions`
 only silences that rule.
 
-Resources of kinds iglint identifies but does not read hold code or
+Resources of kinds ignition-lint identifies but does not read hold code or
 expressions it cannot analyse: reports, alarm pipelines, SFC charts,
 Vision windows, templates and other Vision resources, transaction groups,
 event streams, the deprecated app script library, pre-8.3 aggregate event
 scripts and resources of unknown modules. Each is unknown code. So is any
 JSON string of a modelled resource that mentions `runScript` but is not an
-expression or script iglint reads. The site of each is named in unsafe
+expression or script ignition-lint reads. The site of each is named in unsafe
 fixes (`script_facts::code_sources`).
 
 A view, session property or tag file part that has the wrong JSON type is
@@ -2086,7 +2086,7 @@ configuration collection are not loaded by Ignition (verified on 8.3.3: a
 collection directory without `config-mode.json` is ignored, its tags do
 not exist, and a `core` directory without one keeps the gateway from
 starting). Their scripts never run, so they are not unknown code; `REF009`
-reports each such file, so that nothing iglint lists goes unread without a
+reports each such file, so that nothing ignition-lint lists goes unread without a
 finding (`every_listed_file_is_analysed_or_reported`).
 
 ### Client-side code
@@ -2096,12 +2096,12 @@ property store, writes the properties the client may write, opens other
 pages of the session's origin (`window.open` hands it the new window)
 and calls the gateway with the session's credentials, and the gateway
 serves workspace content over HTTP. So a component or action that can run
-code the view does not show is code iglint does not read. Scope, decided
+code the view does not show is code ignition-lint does not read. Scope, decided
 fail closed: such code may reach every view of its page and, through
 windows of the same origin and the gateway, every page of the session, so
 it counts for the whole workspace (unknown code for the closed world, and
 a possible file read), not only for its view. `summary::client_code`
-records it with its site, from the policy in `iglint_stubs::client_code`,
+records it with its site, from the policy in `ignition_lint_stubs::client_code`,
 measured on the client bundles of the 8.3.3 image
 (`Perspective-module.modl`, `app-3.3.3.jar`, `mounted/js/*.js`; React
 18.2, which renders `javascript:` URLs as written):
@@ -2178,7 +2178,7 @@ Which binding and transform fields Perspective parses, and which members
 of the component script object return the component's name, are
 measured in the Ignition 8.3.3 image by `stubs-gen/gen_perspective_fields.py`
 (`stubs-gen/perspective-fields.sh`, Jython and the image's jars, no
-gateway) into `crates/iglint_project/src/generated/perspective_fields.rs`:
+gateway) into `crates/ignition_lint_project/src/generated/perspective_fields.rs`:
 
 * **Fields.** Every binding and transform type registered by
   `BindingRegistryImpl` is built through the registry from configurations
@@ -2201,7 +2201,7 @@ gateway) into `crates/iglint_project/src/generated/perspective_fields.rs`:
   expression, the `property(path)` function, the model's own reference
   implementations, Designer code); otherwise the generator fails. So no
   event action, component configuration or binding type parses an
-  expression iglint does not model. A type that cannot be built without a
+  expression ignition-lint does not model. A type that cannot be built without a
   gateway (the script transform) is accepted only when no method of its
   package calls a parser. The view model reads every listed expression
   field (`every_measured_field_is_modelled`); `generated_fields_match_the_generator`
@@ -2268,10 +2268,10 @@ names the site as it is now; moving the site does not change any summary. Every 
 that applies or offers a fix goes through one function,
 `engine::fix_file`, and so through the health check and the post-fix
 safety net (see "Threat model"): `--fix`, `--fix --unsafe-fixes`,
-`--diff`, `iglint ign-lint --fix`, the language server's fix-all (code
+`--diff`, `ignition-lint ign-lint --fix`, the language server's fix-all (code
 action, `source.fixAll` on save, command) and its single quick fixes
 (`engine::check` with `fix_each`, one pass per finding, see "The language
-server's fixes are `iglint check`'s" below). A safe fix that fails the
+server's fixes are `ignition-lint check`'s" below). A safe fix that fails the
 net is not applied. So that
 what is reported is what is applied (review round 18, N1), every path
 that reports fixes (`check` without `--fix`, the findings left after
@@ -2316,10 +2316,10 @@ Tests: `an_edit_in_the_middle_of_a_chain_updates_the_module_at_its_end`
 (editor and on-disk changes), `view015_through_two_library_calls_follows_an_edit_of_the_second`,
 `stale_findings_get_no_quick_fix` (`live`), and the property test
 `published_findings_and_fixes_match_a_fresh_check_after_any_edits`
-(`iglint_server/tests/consistency.rs`: random edits of open and unopened
+(`ignition_lint_server/tests/consistency.rs`: random edits of open and unopened
 files of generated libraries; after every step the published findings
-and the preferred quick fixes equal a fresh `iglint check`; 8 sequences
-by default, `IGLINT_CONSISTENCY_SEEDS` for more, 150 run).
+and the preferred quick fixes equal a fresh `ignition-lint check`; 8 sequences
+by default, `IGNITION_LINT_CONSISTENCY_SEEDS` for more, 150 run).
 
 Review round 30 (B2, Codex): the fresh check saw stale text of other
 open documents. With `run: onSave`, edits never reached the live
@@ -2343,7 +2343,7 @@ every preferred fix is safe in a fresh check of the editor's texts and
 fails on the round 29 code).
 
 Review round 31 (B1, Opus and Codex): the invariant is that **a safe
-fix the server offers or applies equals what a fresh `iglint check` of
+fix the server offers or applies equals what a fresh `ignition-lint check` of
 the folder, run on the editor's current texts and the current disk,
 offers**. Round 30 gave the editor's text only to the folder that
 publishes a document, but a folder's live workspace indexes the whole
@@ -2423,7 +2423,7 @@ and child folders at once), `a_folder_added_later_gets_the_editor_text`,
 same-size rewrites dated back, touches, new and removed modules; after
 each refresh the findings and fixes equal those of a new live workspace,
 the conservative behaviour) and `stamps_tell_changes_once_files_settle`;
-in `iglint_project`, `directory_records_tell_every_change_discovery_sees`
+in `ignition_lint_project`, `directory_records_tell_every_change_discovery_sees`
 (every change that makes discovery find something else changes a
 digest); and `fixes_match_a_fresh_check_in_every_folder_layout`
 (`consistency.rs`: a child project folder, a directory inside the
@@ -2434,7 +2434,7 @@ publishes the file and fix all equals its `--fix`; 3 sequences per
 layout by default, 40 run with 4,021 code action requests; fails on
 the round 30 code).
 
-### The language server's fixes are `iglint check`'s
+### The language server's fixes are `ignition-lint check`'s
 
 Review round 32 (Opus B1, Codex 1 and 2) found three more ways for the
 live workspace to differ from a fresh check: a module replaced on disk,
@@ -2451,19 +2451,19 @@ Each round since 29 patched one more way the incremental state could
 drift. The argument no longer rests on it:
 
 **Every edit the server returns or applies for a fix is computed by the
-CLI's own run on a workspace discovered afresh** (`iglint_server::fresh`):
+CLI's own run on a workspace discovered afresh** (`ignition_lint_server::fresh`):
 
 * the folder's configuration and baseline are loaded again exactly as
-  `iglint check` run in the folder loads them (`folder::Configured`, the
+  `ignition-lint check` run in the folder loads them (`folder::Configured`, the
   same function the folder uses for what it shows; a configuration or
-  baseline that `iglint check` cannot read gives no fix);
+  baseline that `ignition-lint check` cannot read gives no fix);
 * `engine::check` runs over the folder's roots, so discovery, the
   workspace roots, the index, the closed world, identities, link and
   hard-link checks, the vetting gates and the safety net are those of
-  `iglint check`; only the requested file is linted (`only`; findings of
+  `ignition-lint check`; only the requested file is linted (`only`; findings of
   a file do not depend on which other files are linted, see "Closed
   world"); a file the folder's check does not find (a Python file
-  outside every project) is checked as `iglint check <file>` checks it;
+  outside every project) is checked as `ignition-lint check <file>` checks it;
 * the run reads the disk, except for the document the fix is for (the
   target): its editor text replaces the file on disk (`overlay`) for
   every data file of a resource that is that file, by path or by identity
@@ -2481,7 +2481,7 @@ CLI's own run on a workspace discovered afresh** (`iglint_server::fresh`):
   baseline. A finding the run does not report the same way, or whose
   fix is no longer safe when a safe one was listed, gives no edit.
 
-When the run cannot stand for `iglint check` after saving the target no
+When the run cannot stand for `ignition-lint check` after saving the target no
 fix is computed; see "One overlay" below for the rule (round 33
 replaced the round 32 rule, which decided by location which open
 documents the check reads).
@@ -2549,13 +2549,13 @@ outside the workspace, renamed modules, manifest edits making `p`
 inherit from `base`, configuration and baseline writes, unsaved
 manifest and configuration edits); at random points every code action
 is resolved: every safe quick fix edit equals the fix of a finding that
-`iglint check` of a copy (links and hard links kept, the editor's texts
+`ignition-lint check` of a copy (links and hard links kept, the editor's texts
 written over it) reports as safe, every "fix all" edit equals that
 copy's `--fix`, and nothing is given when the check fails; 4 sequences
 by default, 1,000 run (14,967 code action requests, 1,080 safe quick
 fixes and 871 "fix all" edits compared, 2,491 links made); with the round 31 code it fails within 60
 sequences (link changes alone) and at once with configuration changes.
-In `iglint_project`, `directory_records_tell_link_changes`. (Round 33
+In `ignition_lint_project`, `directory_records_tell_link_changes`. (Round 33
 made this test stricter, see "One overlay" below.)
 
 #### One overlay (review round 33)
@@ -2578,7 +2578,7 @@ The rule now depends on no path:
   target has its editor text equal to its file's bytes on disk**, read
   afresh for every request (a document whose file is missing counts as
   different). The run then overlays only the target's text, by path and
-  by identity, so it is `iglint check --fix` on the disk after saving the
+  by identity, so it is `ignition-lint check --fix` on the disk after saving the
   target. Which files the check reads, under which names, no longer
   matters: they are all on disk.
 * A document is the target, too, when it is the same file under another
@@ -2594,17 +2594,17 @@ The rule now depends on no path:
   "fix all" as a code action, `source.fixAll` on save and the fix-all
   command.
 
-UX cost: while any other open document has unsaved changes, iglint
+UX cost: while any other open document has unsaved changes, ignition-lint
 offers no fix, even when that document cannot affect the target (a file
 of another project, a README). A client that supports
 `codeAction.disabledSupport` (VS Code does) lists the fixes disabled with
-the reason "Save the other modified files to apply iglint fixes" (or, for
+the reason "Save the other modified files to apply ignition-lint fixes" (or, for
 the target open twice with different texts, a reason saying so); other
 clients get no fix actions. Suppression comments are still offered. The
 check of the other documents reads each open file once per request.
 
 The display side records every file the configuration load looked at or
-read (`iglint_config::load_recording`: the candidates, the configuration
+read (`ignition_lint_config::load_recording`: the candidates, the configuration
 file and every file it extends, `rule_config.json`, whitelist files),
 with the baseline, in `Configured::sources`; the folder compares them by
 path, link target, identity, size and times before a code action and
@@ -2638,7 +2638,7 @@ workspace with extensions chosen at random, edits several documents at
 once, and asks for fixes for documents under such names. It asserts that
 no fix edit is given while another open document differs from the disk
 or the target is open with different texts, and otherwise that every
-safe quick fix and "fix all" edit equals `iglint check --fix` on a
+safe quick fix and "fix all" edit equals `ignition-lint check --fix` on a
 `cp -a` copy after writing only the target's text. 1,000 sequences:
 14,938 code action requests, 870 safe quick fixes and 731 "fix all"
 edits compared, 5,398 requests withheld, 681 disabled actions,
@@ -2663,28 +2663,28 @@ fix is computed from:
 
 * **Byte order marks and other encodings** (Opus minor). VS Code leaves a
   leading UTF-8 byte order mark out of a document's text and writes it
-  back on save; iglint and Ignition read it (a script that starts with
+  back on save; ignition-lint and Ignition read it (a script that starts with
   one does not compile: `SCR001`). The comparison of the other open
   documents with the disk compared bytes, so a file with a mark, open
   and unchanged, withheld every fix for as long as it was open; and the
   target's text without the mark was overlaid, so the file showed no
-  `SCR001` and got fixes `iglint check` does not make. Now another open
+  `SCR001` and got fixes `ignition-lint check` does not make. Now another open
   document has no unsaved changes when its bytes are its text, also after
   a leading mark the text lacks, or, for bytes that are not valid UTF-8,
-  when they decode to the text as iglint reads them
-  (`iglint_text::decode_utf8`); a file that is not valid UTF-8 and whose
-  text is not what iglint reads from it withholds fixes with a reason
+  when they decode to the text as ignition-lint reads them
+  (`ignition_lint_text::decode_utf8`); a file that is not valid UTF-8 and whose
+  text is not what ignition-lint reads from it withholds fixes with a reason
   that says so (whether it has unsaved changes cannot be told: the editor
   decoded it its own way). The target gets no fix when its file starts
   with a mark (or its text with U+FEFF) or is not valid UTF-8: edits
-  computed on what iglint reads would not fit the editor's text, and the
+  computed on what ignition-lint reads would not fit the editor's text, and the
   editor's text would not be what saving writes. What is shown follows
-  `iglint check`: the live workspace gets the editor's text with the mark
+  `ignition-lint check`: the live workspace gets the editor's text with the mark
   put back (`fresh::as_saved`), and positions on the first line of a file
   that starts with one are given after it (`convert::source_range`,
   `source_offset`), as editors that hide it show the text. An editor
   that keeps U+FEFF in a document's text has it as the first character,
-  as iglint does, so its positions are not shifted (review round 35, Opus
+  as ignition-lint does, so its positions are not shifted (review round 35, Opus
   minor: they were, which put diagnostics and the hover one character
   early and a suppression comment inside the last word of the line).
   Whether to shift is decided per file by `Server::mark_in_editor`: what
@@ -2722,7 +2722,7 @@ checks that each carries the version of the document it was asked for.
 ## Dynamic code: audit of every safe fix
 
 Code that reads names without writing them can invalidate a fix. The
-routes are those of `iglint_python_semantic::dynamic`: introspection
+routes are those of `ignition_lint_python_semantic::dynamic`: introspection
 attributes named in source or in a string literal in a sink position (`.f_locals`,
 `.tb_frame`, `'tb_frame.f_back'`, `co_*`, `__subclasses__`, ...),
 reflective accessors with a computed name or used as values
@@ -2733,7 +2733,7 @@ and reflection APIs (`eval` / `locals` reached under any name such as
 `inspect`, `traceback`, `sys.exc_info`, `org.python.*`, `.getClass()`),
 plus functions whose code is replaced (`f.func_code = ...`, also through
 an alias or a helper). Where they matter, the guards are shared:
-`iglint_python_semantic::dynamic` (escape routes: every route withholds
+`ignition_lint_python_semantic::dynamic` (escape routes: every route withholds
 the safe fixes, and those that observe names make every scope of a
 module read and write names dynamically),
 `script_facts::access` (default-deny accesses of view scripts, with
@@ -2840,7 +2840,7 @@ remaining documented assumption.
      `SCR002`'s size errors the same way since review round 25 (M1):
      before, it took a size error whose byte count moved for a new error
      and refused a fix that `check` reported safe
-     (`iglint_python_semantic::size_error_key`, the message without its
+     (`ignition_lint_python_semantic::size_error_key`, the message without its
      numbers, used by both; the kind of code, module, class body or
      function, and the limit are kept).
   3. The safe fixes that fail together are halved into groups until a
@@ -3087,7 +3087,7 @@ remaining documented assumption.
   `2` prints `1` and evaluates `2`, and without the space prints `1 2`;
   removing a comment after `x = 1 \ ` takes the whitespace before it and
   joins the lines. All measured on Ignition 8.3.3's Jython
-  (`oracle/run-oracle.sh --run`). iglint lexed these right (no `SCR001`,
+  (`oracle/run-oracle.sh --run`). ignition-lint lexed these right (no `SCR001`,
   `SCR101` for `y`), but `SCR124` treated the whitespace as trailing
   whitespace, and the net did not see the change: it compared compile
   status, scopes and the references that remain, and the fix only removed
@@ -3154,7 +3154,7 @@ remaining documented assumption.
   handlers.
 * **Unknown context is unsafe.** A file linted outside its project, an
   inheritable project, an incomplete parent chain, a path with no
-  workspace root (see "Closed world"), or resources whose scripts iglint
+  workspace root (see "Closed world"), or resources whose scripts ignition-lint
   does not model make cross-resource facts unknown; fixes that depend on
   them are unsafe.
 * **Every unsafe fix says why.** Each unsafe fix carries a reason (the
@@ -3213,7 +3213,7 @@ remaining documented assumption.
   the frame of whoever calls it, under any name and from any module
   (verified on Jython). A script or library function that calls one, runs
   `exec`, or reaches one or a frame in any other way
-  (`iglint_python_semantic::dynamic`) reads everything. Every dotted name
+  (`ignition_lint_python_semantic::dynamic`) reads everything. Every dotted name
   that may be a library name and that a script calls or uses as a value
   (`lib.util.ev(s)`, `f = lib.util.ev`, a name imported from the
   library) is checked through the project index: a plain `def` function,

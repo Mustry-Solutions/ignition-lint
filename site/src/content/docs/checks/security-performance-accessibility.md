@@ -1,13 +1,13 @@
 ---
 title: Security, performance, accessibility
-description: What iglint finds about SQL injection, credentials, code execution, OS commands, polling, view size and accessibility.
+description: What ignition-lint finds about SQL injection, credentials, code execution, OS commands, polling, view size and accessibility.
 ---
 
-All examples are invented; the messages are iglint's.
+All examples are invented; the messages are ignition-lint's.
 
 ## Security
 
-These rules point at patterns that are risky on a gateway, where scripts run with the gateway's permissions and database connections. They are warnings: iglint cannot know whether the input can be controlled by a user, so treat each finding as a question to answer.
+These rules point at patterns that are risky on a gateway, where scripts run with the gateway's permissions and database connections. They are warnings: ignition-lint cannot know whether the input can be controlled by a user, so treat each finding as a question to answer.
 
 ```python
 def find_orders(customer):
@@ -48,7 +48,7 @@ code.py:17:9: SEC003 [warning] `eval` runs code that is not a literal
 | `SEC005` | a named query parameter of type `QueryString`, which is pasted into the SQL text |
 | `SEC006` | a script that starts an operating system process: `os.system`, `os.popen`, the `exec` and `spawn` families, `subprocess`, `commands`, `Runtime.exec`, `ProcessBuilder` |
 
-iglint is not a security scanner: it does not track data from user input to these sinks, and it does not know your gateway's security settings, roles or zones.
+ignition-lint is not a security scanner: it does not track data from user input to these sinks, and it does not know your gateway's security settings, roles or zones.
 
 ## Performance
 
@@ -69,7 +69,7 @@ view.json:246:45: SCR302 [warning] `time.sleep` blocks the Perspective session's
 code.py:2:10: SCR303 [warning] `system.tag.readBlocking` runs whenever the module is imported, in the importing script's scope
 ```
 
-These are static hints. iglint does not measure how a project performs on a gateway; see [What iglint does not catch](/what-iglint-does-not-catch/#performance-at-run-time).
+These are static hints. ignition-lint does not measure how a project performs on a gateway; see [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/#performance-at-run-time).
 
 ## Accessibility
 

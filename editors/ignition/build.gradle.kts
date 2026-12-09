@@ -13,6 +13,15 @@ val ignitionTarget = rootProject.findProperty("ignitionTarget")?.toString() ?: "
 val moduleId: String by
     extra(findProperty("moduleId")?.toString() ?: "org.ignitionlint.IgnitionLint")
 
+// The linter's command name, which also names its release archives and its suppression comments.
+// Releases up to 0.1.0 were published as `iglint`, later ones as `ignition-lint`. Archives passed
+// with -PlinterArchiveDir come from this repository's own build, so they carry the current name.
+// -PlinterName=<name> overrides it.
+val formerLinterName =
+    findProperty("linterArchiveDir") == null && libs.versions.linter.get() == "0.1.0"
+val defaultLinterName = if (formerLinterName) "iglint" else "ignition-lint"
+val linterName: String by extra(findProperty("linterName")?.toString() ?: defaultLinterName)
+
 if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(moduleId)) {
   throw GradleException(
       "moduleId '$moduleId' must be a dotted name such as org.example.IgnitionLint")
@@ -120,7 +129,7 @@ ignitionModule {
   // The repository is MIT OR Apache-2.0; the gateway shows one license file at install.
   license.set("../../LICENSE-MIT")
   moduleDescription.set(
-      "Lints Ignition projects with iglint on the gateway and shows the findings where you work in the Designer: a Problems panel, marks in script editors and the Project Browser, go-to and auto-fix.")
+      "Lints Ignition projects with ignition-lint on the gateway and shows the findings where you work in the Designer: a Problems panel, marks in script editors and the Project Browser, go-to and auto-fix.")
   requiredIgnitionVersion.set(
       when (ignitionTarget) {
         "8.1" -> "8.1.44"

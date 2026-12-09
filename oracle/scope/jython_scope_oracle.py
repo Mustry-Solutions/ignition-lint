@@ -44,7 +44,7 @@ from org.python.objectweb.asm import ClassReader, ClassVisitor, MethodVisitor, O
 
 import ast
 
-DEBUG = bool(__import__('os').environ.get('IGLINT_SCOPE_DEBUG'))
+DEBUG = bool(__import__('os').environ.get('IGNITION_LINT_SCOPE_DEBUG'))
 API = Opcodes.ASM7 if hasattr(Opcodes, 'ASM7') else Opcodes.ASM5
 FRAME = 'org/python/core/PyFrame'
 PYOBJECT = 'org/python/core/PyObject'

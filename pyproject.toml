@@ -3,7 +3,7 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "iglint"
+name = "ignition-lint"
 description = "A fast linter for Ignition 8.3 projects: Perspective views, Jython scripts, expressions and gateway resources."
 readme = "README.md"
 requires-python = ">=3.8"
@@ -23,16 +23,16 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Repository = "https://github.com/Mustry-Solutions/iglint"
+Repository = "https://github.com/Mustry-Solutions/ignition-lint"
 Documentation = "https://iglint.mustrysolutions.com/"
-Changelog = "https://github.com/Mustry-Solutions/iglint/blob/main/CHANGELOG.md"
-Issues = "https://github.com/Mustry-Solutions/iglint/issues"
+Changelog = "https://github.com/Mustry-Solutions/ignition-lint/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Mustry-Solutions/ignition-lint/issues"
 
 [tool.maturin]
-# Ships the `iglint` binary only (no Python module): `pip install iglint`
-# puts `iglint` on PATH.
+# Ships the `ignition-lint` binary only (no Python module): `pip install ignition-lint`
+# puts `ignition-lint` on PATH.
 bindings = "bin"
-manifest-path = "crates/iglint/Cargo.toml"
-module-name = "iglint"
+manifest-path = "crates/ignition_lint/Cargo.toml"
+module-name = "ignition_lint"
 strip = true
 include = [{ path = "LICENSE-*", format = "sdist" }, { path = "NOTICE", format = "sdist" }]

@@ -566,18 +566,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint"
+name = "ignition-lint"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
  "clap",
  "glob",
- "iglint_config",
- "iglint_json",
- "iglint_linter",
- "iglint_server",
- "iglint_text",
+ "ignition_lint_config",
+ "ignition_lint_json",
+ "ignition_lint_linter",
+ "ignition_lint_server",
+ "ignition_lint_text",
  "insta",
  "jiff",
  "mimalloc",
@@ -593,7 +593,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_bench_gen"
+name = "ignition_lint_bench_gen"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -603,11 +603,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_config"
+name = "ignition_lint_config"
 version = "0.1.0"
 dependencies = [
- "iglint_linter",
- "iglint_text",
+ "ignition_lint_linter",
+ "ignition_lint_text",
  "serde",
  "serde_json",
  "tempfile",
@@ -615,31 +615,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_expression"
+name = "ignition_lint_expression"
 version = "0.1.0"
 dependencies = [
- "iglint_text",
+ "ignition_lint_text",
 ]
 
 [[package]]
-name = "iglint_json"
+name = "ignition_lint_json"
 version = "0.1.0"
 dependencies = [
- "iglint_text",
+ "ignition_lint_text",
 ]
 
 [[package]]
-name = "iglint_linter"
+name = "ignition_lint_linter"
 version = "0.1.0"
 dependencies = [
- "iglint_expression",
- "iglint_json",
- "iglint_linter",
- "iglint_project",
- "iglint_python",
- "iglint_python_semantic",
- "iglint_stubs",
- "iglint_text",
+ "ignition_lint_expression",
+ "ignition_lint_json",
+ "ignition_lint_linter",
+ "ignition_lint_project",
+ "ignition_lint_python",
+ "ignition_lint_python_semantic",
+ "ignition_lint_stubs",
+ "ignition_lint_text",
  "ignore",
  "rayon",
  "regex",
@@ -651,14 +651,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_project"
+name = "ignition_lint_project"
 version = "0.1.0"
 dependencies = [
- "iglint_expression",
- "iglint_json",
- "iglint_python_semantic",
- "iglint_stubs",
- "iglint_text",
+ "ignition_lint_expression",
+ "ignition_lint_json",
+ "ignition_lint_python_semantic",
+ "ignition_lint_stubs",
+ "ignition_lint_text",
  "insta",
  "proptest",
  "rayon",
@@ -669,31 +669,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_python"
+name = "ignition_lint_python"
 version = "0.1.0"
 dependencies = [
- "iglint_text",
+ "ignition_lint_text",
 ]
 
 [[package]]
-name = "iglint_python_semantic"
+name = "ignition_lint_python_semantic"
 version = "0.1.0"
 dependencies = [
- "iglint_python",
- "iglint_stubs",
- "iglint_text",
+ "ignition_lint_python",
+ "ignition_lint_stubs",
+ "ignition_lint_text",
  "rustc-hash",
 ]
 
 [[package]]
-name = "iglint_server"
+name = "ignition_lint_server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
- "iglint_config",
- "iglint_linter",
- "iglint_text",
+ "ignition_lint_config",
+ "ignition_lint_linter",
+ "ignition_lint_text",
  "lsp-server",
  "lsp-types",
  "rustc-hash",
@@ -703,11 +703,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "iglint_stubs"
+name = "ignition_lint_stubs"
 version = "0.1.0"
 
 [[package]]
-name = "iglint_text"
+name = "ignition_lint_text"
 version = "0.1.0"
 
 [[package]]

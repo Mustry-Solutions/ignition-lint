@@ -14,7 +14,7 @@ string (byte string or unicode, with or without non-ASCII text, fill
 characters and specs) with literal arguments (ASCII and non-ASCII byte
 strings, written with escapes and as UTF-8 text, unicode strings up to
 astral characters, numbers around 255/256, None, containers) and a name
-(`x`, defined by the oracle as a unicode string) for values iglint cannot
+(`x`, defined by the oracle as a unicode string) for values ignition-lint cannot
 know. `oracle/format-unicode.sh` records Jython's verdict on each.
 """
 import itertools

@@ -42,7 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      # Copies docs/rules (written by `iglint generate-docs`; the CI workflow
+      # Copies docs/rules (written by `ignition-lint generate-docs`; the CI workflow
       # checks that they are up to date) and the other documents, then builds.
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

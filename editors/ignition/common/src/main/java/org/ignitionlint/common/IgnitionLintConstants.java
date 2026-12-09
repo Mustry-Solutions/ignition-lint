@@ -22,11 +22,10 @@ public final class IgnitionLintConstants {
      */
     public static final String PUSH_FINDINGS_CHANGED = "findings-changed";
 
-    /**
-     * The linter the gateway runs. One place to change when it is renamed; the rest of the module
-     * says "the linter".
-     */
-    public static final String LINTER_NAME = "iglint";
+    // The command name of the linter the gateway bundles: ignition-lint, or iglint for the
+    // releases published under its former name. It names the release archives and the suppression
+    // comments the Designer writes. The rest of the module says "the linter".
+    public static final String LINTER_NAME = ModuleInfo.LINTER_NAME;
 
     /** Gateway system property naming a linter binary to use instead of the bundled one. */
     public static final String BINARY_PROPERTY = "ignition-lint.binary";

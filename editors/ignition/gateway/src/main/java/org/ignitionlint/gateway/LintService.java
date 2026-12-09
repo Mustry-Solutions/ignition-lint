@@ -48,10 +48,10 @@ import org.slf4j.LoggerFactory;
  * whichever request started it. A lint never runs under a project's state lock, so project events
  * never wait for one.
  *
- * <p>The linter's configuration ({@code iglint.toml} and the files listed in {@link #CONFIG_FILES},
- * in the project folder or any folder above it up to the data folder) is not a project resource, so
- * changing it raises no project event. {@link #checkConfiguration()} looks for changes to it every
- * {@link #CONFIG_POLL_MS} and lints those projects again.
+ * <p>The linter's configuration (the files listed in {@link #CONFIG_FILES}, in the project folder
+ * or any folder above it up to the data folder) is not a project resource, so changing it raises no
+ * project event. Every {@link #CONFIG_POLL_MS}, {@link #checkConfiguration()} looks for changes to
+ * it and lints those projects again.
  *
  * <p>Unsaved Designer edits never touch the disk: each file is linted from standard input under its
  * own path, so the rest of the workspace is what the gateway saved.
@@ -71,7 +71,14 @@ public final class LintService {
 
     /** Files that change what the linter reports for a project in their folder or below it. */
     static final List<String> CONFIG_FILES =
-            List.of("iglint.toml", ".iglint.toml", "pyproject.toml", ".iglint-baseline.json");
+            List.of(
+                    "ignition-lint.toml",
+                    ".ignition-lint.toml",
+                    "iglint.toml",
+                    ".iglint.toml",
+                    "pyproject.toml",
+                    ".ignition-lint-baseline.json",
+                    ".iglint-baseline.json");
 
     static final long CONFIG_POLL_MS = 3000;
 

@@ -1,41 +1,41 @@
 #!/usr/bin/env bash
-# Benchmarks iglint against ign-lint 0.6.4 with hyperfine.
+# Benchmarks ignition-lint against ign-lint 0.6.4 with hyperfine.
 #
 #   bench/run.sh [small] [medium] [large] [xl] [private]
 #
 # Default: small medium large. `private` benchmarks a copy of the corpus
-# named by $IGLINT_PRIVATE_CORPUS exactly like its CI runs ign-lint; its
-# results go to $IGLINT_PRIVATE_RESULTS (default
-# ~/.cache/iglint-bench/private), never into the repository. See
+# named by $IGNITION_LINT_PRIVATE_CORPUS exactly like its CI runs ign-lint; its
+# results go to $IGNITION_LINT_PRIVATE_RESULTS (default
+# ~/.cache/ignition-lint-bench/private), never into the repository. See
 # bench/README.md.
 #
-# Everything large lives under $BENCH_HOME (default ~/.cache/iglint-bench),
+# Everything large lives under $BENCH_HOME (default ~/.cache/ignition-lint-bench),
 # on disk: corpora, the ign-lint virtualenv, the cargo target directory.
 #
 # Environment:
-#   BENCH_HOME         base directory (default ~/.cache/iglint-bench)
+#   BENCH_HOME         base directory (default ~/.cache/ignition-lint-bench)
 #   RESULTS_DIR        output (default bench/results/<UTC timestamp>)
 #   IGN_LINT_VARIANTS  ign-lint variants (default: default jobs1 batch
 #                      batch-jobs1 rules-only). `default` (pylint jobs=4)
 #                      grows superlinearly: about 20 minutes on large.
 #   IGN_LINT_RUNS      hyperfine runs per ign-lint variant (default: 3 below
 #                      1,000 views, else 1)
-#   IGLINT_RUNS        minimum hyperfine runs per iglint variant (default 10)
-#   SKIP_IGN_LINT      1: benchmark iglint only
+#   IGNITION_LINT_RUNS        minimum hyperfine runs per ignition-lint variant (default 10)
+#   SKIP_IGN_LINT      1: benchmark ignition-lint only
 #   CPU_LIMITS         CPU counts for the pinned comparison (default "2 1";
 #                      empty to skip): ign-lint as shipped and with jobs=1,
-#                      `iglint ign-lint`, the migrated `iglint check` and
-#                      the native `iglint check`, each under
+#                      `ignition-lint ign-lint`, the migrated `ignition-lint check` and
+#                      the native `ignition-lint check`, each under
 #                      `taskset -c 0-<N-1>`. 2 CPUs is a hosted CI agent.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(dirname "$here")"
-home="${BENCH_HOME:-$HOME/.cache/iglint-bench}"
+home="${BENCH_HOME:-$HOME/.cache/ignition-lint-bench}"
 corpora_dir="$home/corpora"
 venv="$home/venv"
 results="${RESULTS_DIR:-$repo/bench/results/$(date -u +%Y%m%dT%H%M%SZ)}"
-iglint_runs="${IGLINT_RUNS:-10}"
+ignition_lint_runs="${IGNITION_LINT_RUNS:-10}"
 ign_variants="${IGN_LINT_VARIANTS:-default jobs1 batch batch-jobs1 rules-only}"
 targets=("$@")
 [[ ${#targets[@]} -eq 0 ]] && targets=(small medium large)
@@ -60,13 +60,13 @@ if [[ ! -x "$venv/bin/pylint" ]]; then
   uv pip install -q -p "$venv" "ign-lint==0.6.4" "pylint==4.1.3" "astroid==4.3.4"
 fi
 ign_lint="$venv/bin/ign-lint"
-# iglint's SCR900 finds pylint on PATH; only the equal-work runs with
-# pylint get it, so the native runs measure iglint's own rules.
+# ignition-lint's SCR900 finds pylint on PATH; only the equal-work runs with
+# pylint get it, so the native runs measure ignition-lint's own rules.
 with_pylint="env PATH=$venv/bin:$PATH"
 
-(cd "$repo" && cargo build --release -q -p iglint -p iglint_bench_gen)
-iglint="$CARGO_TARGET_DIR/release/iglint"
-gen="$CARGO_TARGET_DIR/release/iglint-bench-gen"
+(cd "$repo" && cargo build --release -q -p ignition-lint -p ignition_lint_bench_gen)
+ignition_lint="$CARGO_TARGET_DIR/release/ignition-lint"
+gen="$CARGO_TARGET_DIR/release/ignition-lint-bench-gen"
 
 mkdir -p "$results/configs"
 configs="$results/configs"
@@ -138,51 +138,51 @@ run_corpus() { # label corpus-dir ign-lint-flags base-config check-paths
   fi
 
   # Equal work with ign-lint: its CLI, its configuration, its files.
-  local full="$with_pylint $iglint ign-lint --config $configs/$label-default.json $flags"
-  local rules="$iglint ign-lint --config $configs/$label-rules-only.json $flags"
-  bench iglint-ign-lint-pylint "min:$iglint_runs" 1 "$full"
-  [[ ${#single_core[@]} -gt 0 ]] && bench iglint-ign-lint-pylint-1core "min:3" 1 "${single_core[*]} $full"
-  rss iglint-ign-lint-pylint "$full"
-  bench iglint-ign-lint-rules-only "min:$iglint_runs" 2 "$rules"
-  [[ ${#single_core[@]} -gt 0 ]] && bench iglint-ign-lint-rules-only-1core "min:$iglint_runs" 1 "${single_core[*]} $rules"
-  rss iglint-ign-lint-rules-only "$rules"
+  local full="$with_pylint $ignition_lint ign-lint --config $configs/$label-default.json $flags"
+  local rules="$ignition_lint ign-lint --config $configs/$label-rules-only.json $flags"
+  bench ignition-lint-ign-lint-pylint "min:$ignition_lint_runs" 1 "$full"
+  [[ ${#single_core[@]} -gt 0 ]] && bench ignition-lint-ign-lint-pylint-1core "min:3" 1 "${single_core[*]} $full"
+  rss ignition-lint-ign-lint-pylint "$full"
+  bench ignition-lint-ign-lint-rules-only "min:$ignition_lint_runs" 2 "$rules"
+  [[ ${#single_core[@]} -gt 0 ]] && bench ignition-lint-ign-lint-rules-only-1core "min:$ignition_lint_runs" 1 "${single_core[*]} $rules"
+  rss ignition-lint-ign-lint-rules-only "$rules"
   # Native CLI with ign-lint's rule selection (rule_config.json mapped).
-  local check="$iglint check --exit-zero -q"
-  bench iglint-check-same-rules "min:$iglint_runs" 2 "$check --no-cache --config $configs/$label-rules-only.json $check_paths"
+  local check="$ignition_lint check --exit-zero -q"
+  bench ignition-lint-check-same-rules "min:$ignition_lint_runs" 2 "$check --no-cache --config $configs/$label-rules-only.json $check_paths"
 
-  # Native CLI, iglint's default rules.
-  bench iglint-cold "min:$iglint_runs" 2 "$check --no-cache $check_paths"
-  [[ ${#single_core[@]} -gt 0 ]] && bench iglint-cold-1core "min:$iglint_runs" 1 "${single_core[*]} $check --no-cache $check_paths"
-  rss iglint-cold "$check --no-cache $check_paths"
-  bench iglint-cold-write "min:$iglint_runs" 1 "$check --cache-dir $cache $check_paths" --prepare "rm -rf $cache"
+  # Native CLI, ignition-lint's default rules.
+  bench ignition-lint-cold "min:$ignition_lint_runs" 2 "$check --no-cache $check_paths"
+  [[ ${#single_core[@]} -gt 0 ]] && bench ignition-lint-cold-1core "min:$ignition_lint_runs" 1 "${single_core[*]} $check --no-cache $check_paths"
+  rss ignition-lint-cold "$check --no-cache $check_paths"
+  bench ignition-lint-cold-write "min:$ignition_lint_runs" 1 "$check --cache-dir $cache $check_paths" --prepare "rm -rf $cache"
   $check --cache-dir "$cache" $check_paths >/dev/null 2>&1 || true
-  bench iglint-warm "min:$iglint_runs" 2 "$check --cache-dir $cache $check_paths"
-  rss iglint-warm "$check --cache-dir $cache $check_paths"
+  bench ignition-lint-warm "min:$ignition_lint_runs" 2 "$check --cache-dir $cache $check_paths"
+  rss ignition-lint-warm "$check --cache-dir $cache $check_paths"
   # Incremental: one view's content changes before every run.
   local victim backup
   victim="$(find . -name view.json -not -path '*/.*' | sort | sed -n 1p)"
   backup="$(mktemp -p "$home")"
   cp "$victim" "$backup"
-  bench iglint-incremental "min:$iglint_runs" 2 "$check --cache-dir $cache $check_paths" \
+  bench ignition-lint-incremental "min:$ignition_lint_runs" 2 "$check --cache-dir $cache $check_paths" \
     --prepare "perl -0pi -e 's/\\n\\z// or s/\\z/\\n/' $victim"
   cp "$backup" "$victim"
   rm -f "$backup"
-  bench iglint-select-all "min:$iglint_runs" 2 "$check --no-cache --select ALL $check_paths"
-  rss iglint-select-all "$check --no-cache --select ALL $check_paths"
+  bench ignition-lint-select-all "min:$ignition_lint_runs" 2 "$check --no-cache --select ALL $check_paths"
+  rss ignition-lint-select-all "$check --no-cache --select ALL $check_paths"
   rm -rf "$cache"
 
-  # The migration path: `iglint migrate` (rule_config.json and whitelist to
-  # iglint.toml and a baseline), `iglint baseline`, then `iglint check` as
+  # The migration path: `ignition-lint migrate` (rule_config.json and whitelist to
+  # ignition-lint.toml and a baseline), `ignition-lint baseline`, then `ignition-lint check` as
   # the CI gate, in a copy of the corpus.
   local migrated="$home/migrated/$label"
   rm -rf "$migrated"; mkdir -p "$migrated"
-  rsync -a --exclude .git --exclude .iglint_cache --exclude iglint.toml --exclude .iglint-baseline.json ./ "$migrated/"
+  rsync -a --exclude .git --exclude .ignition_lint_cache --exclude ignition-lint.toml --exclude .ignition-lint-baseline.json ./ "$migrated/"
   cp "$configs/$label-default.json" "$migrated/rule_config.json"
-  (cd "$migrated" && "$iglint" migrate --force >/dev/null && $with_pylint "$iglint" baseline >/dev/null 2>&1)
-  local gate="$with_pylint $iglint check --no-cache -q"
+  (cd "$migrated" && "$ignition_lint" migrate --force >/dev/null && $with_pylint "$ignition_lint" baseline >/dev/null 2>&1)
+  local gate="$with_pylint $ignition_lint check --no-cache -q"
   cd "$migrated"
-  bench iglint-migrated "min:$iglint_runs" 1 "$gate"
-  rss iglint-migrated "$gate"
+  bench ignition-lint-migrated "min:$ignition_lint_runs" 1 "$gate"
+  rss ignition-lint-migrated "$gate"
   cd "$dir"
 
   # Pinned to N CPUs (a hosted CI agent has 2): the CI as it is (ign-lint
@@ -197,10 +197,10 @@ run_corpus() { # label corpus-dir ign-lint-flags base-config check-paths
         bench "cpu$n_cpus-ign-lint-$v" "$ign_runs" 0 "$pin $ign_lint --config $configs/$label-$v.json $flags"
       done
     fi
-    bench "cpu$n_cpus-iglint-ign-lint-pylint" "min:3" 1 "$pin $full"
-    bench "cpu$n_cpus-iglint-cold" "min:3" 1 "$pin $check --no-cache $check_paths"
+    bench "cpu$n_cpus-ignition-lint-ign-lint-pylint" "min:3" 1 "$pin $full"
+    bench "cpu$n_cpus-ignition-lint-cold" "min:3" 1 "$pin $check --no-cache $check_paths"
     cd "$migrated"
-    bench "cpu$n_cpus-iglint-migrated" "min:3" 1 "$pin $gate"
+    bench "cpu$n_cpus-ignition-lint-migrated" "min:3" 1 "$pin $gate"
     cd "$dir"
   done
   echo "$cpu_limits" > "$out/cpu-limits.txt"
@@ -219,15 +219,15 @@ for t in "${targets[@]}"; do
       run_corpus "$t" "$dir" "--files 'projects/**/view.json'" "" "."
       ;;
     private)
-      : "${IGLINT_PRIVATE_CORPUS:?set IGLINT_PRIVATE_CORPUS}"
-      private_results="${IGLINT_PRIVATE_RESULTS:-$home/private}"
+      : "${IGNITION_LINT_PRIVATE_CORPUS:?set IGNITION_LINT_PRIVATE_CORPUS}"
+      private_results="${IGNITION_LINT_PRIVATE_RESULTS:-$home/private}"
       case "$private_results" in "$repo"|"$repo"/*) echo "run.sh: private results must be outside the repository" >&2; exit 2;; esac
       saved="$results"; results="$private_results"
       mkdir -p "$results/configs"; cp "$configs/pylintrc-jobs1" "$results/configs/"; configs="$results/configs"
       # The benchmark edits files (incremental runs): work on a copy.
       private_copy="$home/private-corpus"
       mkdir -p "$private_copy"
-      rsync -a --delete --exclude .git --exclude .iglint_cache "$IGLINT_PRIVATE_CORPUS/" "$private_copy/"
+      rsync -a --delete --exclude .git --exclude .ignition_lint_cache "$IGNITION_LINT_PRIVATE_CORPUS/" "$private_copy/"
       # Exactly the project's CI invocation of ign-lint.
       run_corpus private "$private_copy" \
         "--whitelist .ignition-lint-whitelist.txt --ignore-warnings --files 'projects/**/view.json'" \

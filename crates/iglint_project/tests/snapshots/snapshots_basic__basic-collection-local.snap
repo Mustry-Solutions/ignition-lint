@@ -1,5 +1,0 @@
----
-source: crates/iglint_project/tests/snapshots_basic.rs
-expression: out
----
-

@@ -64,7 +64,7 @@ public final class LinterInstaller {
                             + System.getProperty("os.name")
                             + " "
                             + System.getProperty("os.arch")
-                            + ". Install iglint on the gateway and set -Dignition-lint.binary to it.");
+                            + ". Install ignition-lint on the gateway and set -Dignition-lint.binary to it.");
         }
         String version = bundledVersion();
         if (version == null) {

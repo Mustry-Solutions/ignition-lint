@@ -1,4 +1,4 @@
-# Generates crates/iglint_python_semantic/src/generated/vetted_generated.rs,
+# Generates crates/ignition_lint_python_semantic/src/generated/vetted_generated.rs,
 # the machine-measured half of the vetted-code guard. Runs inside IA's
 # Jython 2.7 (the inductiveautomation/ignition:8.3.3 image), because only
 # the real interpreter and the image's classes can tell us, for every type
@@ -127,7 +127,7 @@ def java_packages(text, const):
 
 IGNITION = '/usr/local/bin/ignition'
 # Module jars are unpacked inside the container, never on the host.
-UNPACK = '/tmp/iglint-vetted-jars'
+UNPACK = '/tmp/ignition-lint-vetted-jars'
 
 
 def image_jars():
@@ -356,7 +356,7 @@ HELD_WITHOUT_A_HOP = [
 # 2. every vetted Java class (VETTED_JAVA_CLASSES) and every public class of
 #    every vetted package (VETTED_JAVA_PACKAGES, minus the denied classes);
 # 3. the Java types system.* functions return and system.* objects have,
-#    in every scope, from crates/iglint_stubs/data/system.json (the stubs
+#    in every scope, from crates/ignition_lint_stubs/data/system.json (the stubs
 #    generator reads them from a live gateway); the Python-normalised names
 #    (`list`, `Dataset`, `any`, ...) stand for every Java type
 #    stubs-gen/normalize.py maps to them (PYTHON_NAMES below), and the
@@ -830,7 +830,7 @@ def java_file_members(loader, java_classes, packages, all_classes, system_json):
 # gateway configuration or run code from the data they are given:
 # `TagManager.importTagsAsync` stores tags with their event scripts and
 # expressions from a JSON string. A script that holds one reaches code and
-# configuration that iglint does not see. The store types are measured: every
+# configuration that ignition-lint does not see. The store types are measured: every
 # public type of an Ignition package reachable from the gateway seeds (a
 # fixed point stopping only at the reflection stop types) whose simple name
 # ends in Manager, Provider, Registry or Service and that has a

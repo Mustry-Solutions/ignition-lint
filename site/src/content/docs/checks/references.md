@@ -1,11 +1,11 @@
 ---
 title: References between resources
-description: What iglint finds across a project. Unknown views, library members, named queries and their parameters, message types, popup parameters, page URLs, style classes, parent projects, UDTs and tags.
+description: What ignition-lint finds across a project. Unknown views, library members, named queries and their parameters, message types, popup parameters, page URLs, style classes, parent projects, UDTs and tags.
 ---
 
-Most resources of an Ignition project refer to others by name: a button opens a popup view by its path, a script calls a library function, a binding runs a named query with parameters, a tag is an instance of a UDT. Rename or move one, and the references break silently. iglint builds an index of the whole workspace (every project, its parent projects and the gateway configuration) and checks every literal reference against it.
+Most resources of an Ignition project refer to others by name: a button opens a popup view by its path, a script calls a library function, a binding runs a named query with parameters, a tag is an instance of a UDT. Rename or move one, and the references break silently. ignition-lint builds an index of the whole workspace (every project, its parent projects and the gateway configuration) and checks every literal reference against it.
 
-All examples are invented; the messages are iglint's.
+All examples are invented; the messages are ignition-lint's.
 
 ## Views
 
@@ -92,7 +92,7 @@ Opt-in: `STYLE002` (unused style classes). `STYLE003` reports empty style classe
 
 ## Tags and UDTs
 
-When the gateway configuration is in the workspace (`config/resources/...` or `services/<gateway>/config/resources/...`), iglint reads tag providers, tags and UDT definitions:
+When the gateway configuration is in the workspace (`config/resources/...` or `services/<gateway>/config/resources/...`), ignition-lint reads tag providers, tags and UDT definitions:
 
 | Rule | Reports |
 |---|---|

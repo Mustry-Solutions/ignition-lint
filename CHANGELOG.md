@@ -1,11 +1,32 @@
 # Changelog
 
-All notable changes to iglint are listed here. The format follows
+All notable changes to ignition-lint (called iglint up to 0.1.0) are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/). Rule codes and names are stable
 from 0.1.0 on.
 
 ## [Unreleased]
+
+### Changed
+
+- iglint is now called ignition-lint: the binary, the PyPI package
+  (`pip install ignition-lint`), the configuration file
+  (`ignition-lint.toml`, `.ignition-lint.toml`, `[tool.ignition-lint]`),
+  the baseline (`.ignition-lint-baseline.json`), suppression comments
+  (`# ignition-lint: ignore[...]`), the release archives
+  (`ignition-lint-<platform>`), the crates (`ignition_lint_*`) and the
+  VS Code extension (`mustry-solutions.ignition-lint`, settings
+  `ignitionLint.*`). The former names are still read: `iglint.toml`,
+  `.iglint.toml`, `[tool.iglint]`, `.iglint-baseline.json`,
+  `# iglint: ignore[...]`, the language server's `iglint` settings section
+  and the extension's `iglint.*` settings. The current name wins when both
+  exist.
+- A binary named `ignition-lint` now runs the ignition-lint CLI; only a
+  binary named `ign-lint` (or `ignition-lint ign-lint`) runs the ign-lint
+  compatibility mode.
+- The project merged with the original ignition-lint (Eric Knorr, then
+  BW Design Group's ign-lint) and is now a collaboration maintained by
+  Mustry Solutions.
 
 ### Added
 

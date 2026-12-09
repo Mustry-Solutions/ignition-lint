@@ -23,7 +23,7 @@
 #   OUT   output file
 #
 # Needs Docker and the inductiveautomation/ignition image (override with
-# IGLINT_ORACLE_IMAGE). Everything runs in a single JVM.
+# IGNITION_LINT_ORACLE_IMAGE). Everything runs in a single JVM.
 set -euo pipefail
 script=jython_ast_oracle.py
 if [[ "${1:-}" == "--tokens" ]]; then
@@ -51,7 +51,7 @@ elif [[ "${1:-}" == "--library-routes" ]]; then
   script=jython_library_routes_oracle.py
   shift
 fi
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
 root="$(cd "$1" && pwd)"
 list="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 out="$3"
@@ -59,7 +59,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
 # A named container, removed when the script ends or is interrupted (a
 # killed `docker run` client leaves the container running).
-container="iglint-oracle-$$-${script%.py}"
+container="ignition-lint-oracle-$$-${script%.py}"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$work"

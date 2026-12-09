@@ -18,26 +18,26 @@ ORDER = [
     "ign-lint-batch",
     "ign-lint-batch-jobs1",
     "ign-lint-rules-only",
-    "iglint-ign-lint-pylint",
-    "iglint-ign-lint-pylint-1core",
-    "iglint-ign-lint-rules-only",
-    "iglint-ign-lint-rules-only-1core",
-    "iglint-check-same-rules",
-    "iglint-cold",
-    "iglint-cold-1core",
-    "iglint-cold-write",
-    "iglint-warm",
-    "iglint-incremental",
-    "iglint-select-all",
-    "iglint-migrated",
+    "ignition-lint-ign-lint-pylint",
+    "ignition-lint-ign-lint-pylint-1core",
+    "ignition-lint-ign-lint-rules-only",
+    "ignition-lint-ign-lint-rules-only-1core",
+    "ignition-lint-check-same-rules",
+    "ignition-lint-cold",
+    "ignition-lint-cold-1core",
+    "ignition-lint-cold-write",
+    "ignition-lint-warm",
+    "ignition-lint-incremental",
+    "ignition-lint-select-all",
+    "ignition-lint-migrated",
 ]
 # Runs pinned to N CPUs: cpu<N>-<variant>.
 PINNED = [
     ("ign-lint-default", "ign-lint, as shipped (the CI today)"),
     ("ign-lint-jobs1", "ign-lint `jobs=1`"),
-    ("iglint-ign-lint-pylint", "`iglint ign-lint` (with pylint)"),
-    ("iglint-migrated", "`iglint migrate` + baseline, `iglint check`"),
-    ("iglint-cold", "`iglint check`, default rules"),
+    ("ignition-lint-ign-lint-pylint", "`ignition-lint ign-lint` (with pylint)"),
+    ("ignition-lint-migrated", "`ignition-lint migrate` + baseline, `ignition-lint check`"),
+    ("ignition-lint-cold", "`ignition-lint check`, default rules"),
 ]
 
 
@@ -130,17 +130,17 @@ def main():
         headline.append([
             d.name, str(views),
             f"{fmt_t(r[best]['min'])} ({best.removeprefix('ign-lint-')})" if best else "",
-            x(best, "iglint-ign-lint-pylint") if best else "",
-            x(best, "iglint-ign-lint-pylint-1core") if best else "",
-            x("ign-lint-batch-jobs1", "iglint-ign-lint-pylint"),
-            x("ign-lint-rules-only", "iglint-ign-lint-rules-only"),
-            x("ign-lint-rules-only", "iglint-check-same-rules"),
-            x(best, "iglint-cold") if best else "",
-            x(best, "iglint-warm") if best else "",
+            x(best, "ignition-lint-ign-lint-pylint") if best else "",
+            x(best, "ignition-lint-ign-lint-pylint-1core") if best else "",
+            x("ign-lint-batch-jobs1", "ignition-lint-ign-lint-pylint"),
+            x("ign-lint-rules-only", "ignition-lint-ign-lint-rules-only"),
+            x("ign-lint-rules-only", "ignition-lint-check-same-rules"),
+            x(best, "ignition-lint-cold") if best else "",
+            x(best, "ignition-lint-warm") if best else "",
         ])
     if headline:
         print("### Speedups (ratio of minimum wall times)\n")
-        print("| corpus | views | ign-lint best working | with pylint: `iglint ign-lint` | same, 1 core | vs broken batch mode | rules only: `iglint ign-lint` | rules only: `iglint check` | native default rules, cold | warm |")
+        print("| corpus | views | ign-lint best working | with pylint: `ignition-lint ign-lint` | same, 1 core | vs broken batch mode | rules only: `ignition-lint ign-lint` | rules only: `ignition-lint check` | native default rules, cold | warm |")
         print("|---|---|---|---|---|---|---|---|---|---|")
         for row in headline:
             print("| " + " | ".join(row) + " |")

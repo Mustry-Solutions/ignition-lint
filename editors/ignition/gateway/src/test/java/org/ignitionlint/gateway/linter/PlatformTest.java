@@ -3,6 +3,7 @@ package org.ignitionlint.gateway.linter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import org.ignitionlint.common.IgnitionLintConstants;
 import org.junit.jupiter.api.Test;
 
 class PlatformTest {
@@ -25,8 +26,9 @@ class PlatformTest {
 
     @Test
     void archiveNamesMatchTheRelease() {
-        assertEquals("iglint-windows-x64.zip", Platform.WINDOWS_X64.archiveName());
-        assertEquals("iglint-linux-arm64.tar.gz", Platform.LINUX_ARM64.archiveName());
-        assertEquals("iglint.exe", Platform.WINDOWS_X64.executable());
+        String name = IgnitionLintConstants.LINTER_NAME;
+        assertEquals(name + "-windows-x64.zip", Platform.WINDOWS_X64.archiveName());
+        assertEquals(name + "-linux-arm64.tar.gz", Platform.LINUX_ARM64.archiveName());
+        assertEquals(name + ".exe", Platform.WINDOWS_X64.executable());
     }
 }

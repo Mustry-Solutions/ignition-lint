@@ -1,0 +1,16 @@
+[package]
+name = "ignition_lint_python_semantic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ignition_lint_text.workspace = true
+ignition_lint_python.workspace = true
+ignition_lint_stubs.workspace = true
+rustc-hash = "2"

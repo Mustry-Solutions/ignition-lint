@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Turns the raw gateway dumps (stubs-gen/out) into the committed facts in
-crates/iglint_stubs/data.
+crates/ignition_lint_stubs/data.
 
 Only facts are written: names, scopes, parameter names, types, arities,
 required flags, deprecations with their replacement, constant values and

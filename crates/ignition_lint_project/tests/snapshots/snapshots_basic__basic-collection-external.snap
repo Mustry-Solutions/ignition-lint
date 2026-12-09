@@ -1,0 +1,5 @@
+---
+source: crates/ignition_lint_project/tests/snapshots_basic.rs
+expression: out
+---
+

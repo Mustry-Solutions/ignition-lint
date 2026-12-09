@@ -1,9 +1,9 @@
 ---
-title: What iglint catches
-description: An example-driven tour of the problems iglint finds in Ignition 8.3 projects, by area.
+title: What ignition-lint catches
+description: An example-driven tour of the problems ignition-lint finds in Ignition 8.3 projects, by area.
 ---
 
-iglint's 110 rules fall into a few areas. The pages in this section show, with small invented examples, what each area catches and why it matters on a gateway. Every message shown was produced by the iglint binary on those examples.
+ignition-lint's 110 rules fall into a few areas. The pages in this section show, with small invented examples, what each area catches and why it matters on a gateway. Every message shown was produced by the ignition-lint binary on those examples.
 
 | Area | What it catches | Categories |
 |---|---|---|
@@ -14,9 +14,9 @@ iglint's 110 rules fall into a few areas. The pages in this section show, with s
 
 The structure of views is checked too (`VIEW`): invalid JSON and UTF-8, duplicate keys and sibling names, unknown component types and action types, empty scripts, parameters without a direction, unused custom properties and message handlers that listen to no scope. Naming conventions are opt-in (`NAME001`).
 
-## Where iglint looks
+## Where ignition-lint looks
 
-iglint reads the files of an Ignition 8.3 workspace:
+ignition-lint reads the files of an Ignition 8.3 workspace:
 
 - **Perspective**: views (`view.json`), style classes, the project stylesheet, page configuration, session properties and session, page and keyboard event scripts.
 - **Scripts**: the project library (`ignition/script-python`), gateway events (startup, shutdown, update, timer, tag change, message, scheduled), WebDev handlers, Perspective session events, Vision client event scripts, and the scripts embedded in views (event actions, transforms, change scripts, message handlers, custom methods) and in tags.
@@ -26,7 +26,7 @@ iglint reads the files of an Ignition 8.3 workspace:
 
 Each script is analysed with the names its location provides: the parameters of the header Ignition wraps around it (`self`, `event`, `value`, `payload`, ...), `system`, the project's top-level library packages and Jython's builtins.
 
-What iglint does not read, or cannot know, is listed in [What iglint does not catch](/what-iglint-does-not-catch/).
+What ignition-lint does not read, or cannot know, is listed in [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/).
 
 ## Severity in practice
 

@@ -1,6 +1,6 @@
 ---
 title: Output formats
-description: The eleven output formats of iglint check, with examples.
+description: The eleven output formats of ignition-lint check, with examples.
 ---
 
 Choose a format with `--output-format <FORMAT>` or `output-format = "..."` in the configuration, and write it to a file with `--output-file FILE` (`-o`). The examples below were produced on the [Getting started](/getting-started/) project (JSON examples are shown with some objects on one line).
@@ -87,7 +87,7 @@ An array of findings. Rows and columns are 1-based; `node_path` is the place in 
         "location": null
       }
     },
-    "url": "https://github.com/Mustry-Solutions/iglint/blob/main/docs/rules/SCR115.md"
+    "url": "https://github.com/Mustry-Solutions/ignition-lint/blob/main/docs/rules/SCR115.md"
   }
 ]
 ```
@@ -143,9 +143,9 @@ JUnit XML: one test suite per file, one failing test case per finding.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="iglint" tests="1" failures="1" errors="0">
+<testsuites name="ignition-lint" tests="1" failures="1" errors="0">
   <testsuite name="projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json" tests="1" failures="1" errors="0">
-    <testcase name="org.iglint.REF001" classname="projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json" file="projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json" line="84">
+    <testcase name="org.ignitionlint.REF001" classname="projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json" file="projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json" line="84">
       <failure message="View `Line/PumpDetial` does not exist" type="error">projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.json:84:75: View `Line/PumpDetial` does not exist</failure>
     </testcase>
   </testsuite>
@@ -162,4 +162,4 @@ projects/demo-hmi/com.inductiveautomation.perspective/views/Line/Overview/view.j
 
 ## ign-lint's format
 
-`iglint ign-lint` prints ign-lint 0.6.4's own output and writes its `--results-output` report; see [Migrating from ign-lint](/guides/migrating-from-ign-lint/#option-2-iglint-ign-lint).
+`ignition-lint ign-lint` prints ign-lint 0.6.4's own output and writes its `--results-output` report; see [Migrating from ign-lint](/guides/migrating-from-ign-lint/#option-2-ignition-lint-ign-lint).

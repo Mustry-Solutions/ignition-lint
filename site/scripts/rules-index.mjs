@@ -1,4 +1,4 @@
-// Reads the rule index that `iglint generate-docs` writes to docs/rules/README.md.
+// Reads the rule index that `ignition-lint generate-docs` writes to docs/rules/README.md.
 // Used by astro.config.mjs (sidebar) and scripts/sync-docs.mjs (pages), so the
 // generated rule reference stays the single source of truth.
 

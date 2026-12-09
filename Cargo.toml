@@ -6,20 +6,20 @@ members = ["crates/*", "bench/gen"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Mustry-Solutions/iglint"
+repository = "https://github.com/Mustry-Solutions/ignition-lint"
 rust-version = "1.90"
 
 [workspace.dependencies]
-iglint_text = { path = "crates/iglint_text" }
-iglint_json = { path = "crates/iglint_json" }
-iglint_python = { path = "crates/iglint_python" }
-iglint_python_semantic = { path = "crates/iglint_python_semantic" }
-iglint_expression = { path = "crates/iglint_expression" }
-iglint_project = { path = "crates/iglint_project" }
-iglint_stubs = { path = "crates/iglint_stubs" }
-iglint_linter = { path = "crates/iglint_linter" }
-iglint_config = { path = "crates/iglint_config" }
-iglint_server = { path = "crates/iglint_server" }
+ignition_lint_text = { path = "crates/ignition_lint_text" }
+ignition_lint_json = { path = "crates/ignition_lint_json" }
+ignition_lint_python = { path = "crates/ignition_lint_python" }
+ignition_lint_python_semantic = { path = "crates/ignition_lint_python_semantic" }
+ignition_lint_expression = { path = "crates/ignition_lint_expression" }
+ignition_lint_project = { path = "crates/ignition_lint_project" }
+ignition_lint_stubs = { path = "crates/ignition_lint_stubs" }
+ignition_lint_linter = { path = "crates/ignition_lint_linter" }
+ignition_lint_config = { path = "crates/ignition_lint_config" }
+ignition_lint_server = { path = "crates/ignition_lint_server" }
 
 anyhow = "1.0.100"
 clap = { version = "4.6", features = ["derive", "wrap_help"] }

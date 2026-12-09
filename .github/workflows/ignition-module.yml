@@ -1,7 +1,7 @@
 name: Ignition module
 
 # Builds and tests the Ignition module in editors/ignition on changes to it.
-# The module bundles the pinned iglint release (gradle/libs.versions.toml), so
+# The module bundles the pinned ignition-lint release (gradle/libs.versions.toml), so
 # changes to the Rust crates do not run this workflow, and changes here do not
 # run CI's Rust jobs. Draft pull requests skip it until marked ready, as in CI.
 #

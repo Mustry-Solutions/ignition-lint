@@ -1,24 +1,24 @@
 ---
 title: Command line
-description: Every iglint subcommand and option.
+description: Every ignition-lint subcommand and option.
 ---
 
 ```text
-iglint <COMMAND>
-iglint [PATHS]...            # short for `iglint check [PATHS]...`
+ignition-lint <COMMAND>
+ignition-lint [PATHS]...            # short for `ignition-lint check [PATHS]...`
 ```
 
 | Command | |
 |---|---|
-| [`check`](#iglint-check) | Lint files and directories (the default command) |
-| [`baseline`](#iglint-baseline) | Write a baseline of the current findings |
-| [`rules`](#iglint-rules) | List rules |
-| [`rule`](#iglint-rule) | Show the documentation of a rule |
-| [`migrate`](#iglint-migrate) | Convert an ign-lint `rule_config.json` (and whitelist) to `iglint.toml` and a baseline |
-| [`server`](#iglint-server) | Run the language server |
-| [`ign-lint`](#iglint-ign-lint) | Run with the command-line interface of ign-lint 0.6.4 |
+| [`check`](#ignition-lint-check) | Lint files and directories (the default command) |
+| [`baseline`](#ignition-lint-baseline) | Write a baseline of the current findings |
+| [`rules`](#ignition-lint-rules) | List rules |
+| [`rule`](#ignition-lint-rule) | Show the documentation of a rule |
+| [`migrate`](#ignition-lint-migrate) | Convert an ign-lint `rule_config.json` (and whitelist) to `ignition-lint.toml` and a baseline |
+| [`server`](#ignition-lint-server) | Run the language server |
+| [`ign-lint`](#ignition-lint-ign-lint) | Run with the command-line interface of ign-lint 0.6.4 |
 
-`iglint --version` (`-V`) prints the version, commit and commit date; `--help` (`-h`) prints help for any command.
+`ignition-lint --version` (`-V`) prints the version, commit and commit date; `--help` (`-h`) prints help for any command.
 
 ## Exit status
 
@@ -28,21 +28,21 @@ iglint [PATHS]...            # short for `iglint check [PATHS]...`
 | `1` | At least one finding reaches it, or a fix was applied with `--exit-non-zero-on-fix` |
 | `2` | Usage, configuration or internal error |
 
-When a directory holds nothing to lint (for example a folder of loose `.py` files without a `project.json`), iglint says so on standard error and exits with `0`.
+When a directory holds nothing to lint (for example a folder of loose `.py` files without a `project.json`), ignition-lint says so on standard error and exits with `0`.
 
-## `iglint check`
+## `ignition-lint check`
 
 ```text
-iglint check [OPTIONS] [PATHS]...
+ignition-lint check [OPTIONS] [PATHS]...
 ```
 
-Lints files and directories (default: `.`). A directory is searched for Ignition projects and gateway resource collections; Python files are linted as Ignition scripts only inside them. A `.py` file named on the command line is linted on its own, as a standalone script. Whatever is linted, iglint analyses the whole workspace around it (see [pre-commit](/guides/pre-commit/#only-the-changed-files-but-the-whole-workspace)).
+Lints files and directories (default: `.`). A directory is searched for Ignition projects and gateway resource collections; Python files are linted as Ignition scripts only inside them. A `.py` file named on the command line is linted on its own, as a standalone script. Whatever is linted, ignition-lint analyses the whole workspace around it (see [pre-commit](/guides/pre-commit/#only-the-changed-files-but-the-whole-workspace)).
 
 ### Configuration
 
 | Option | |
 |---|---|
-| `--config <FILE>` | Use this configuration file (`iglint.toml`, `pyproject.toml` or an ign-lint `rule_config.json`) instead of searching for one |
+| `--config <FILE>` | Use this configuration file (`ignition-lint.toml`, `pyproject.toml` or an ign-lint `rule_config.json`) instead of searching for one |
 | `--isolated` | Ignore all configuration files |
 | `--whitelist <FILE>` | Skip the files listed in an ign-lint whitelist file |
 
@@ -91,7 +91,7 @@ Lints files and directories (default: `.`). A directory is searched for Ignition
 
 | Option | |
 |---|---|
-| `--baseline <FILE>` | Baseline file of known findings that do not fail the run (default: `baseline` from the configuration, or `.iglint-baseline.json` in the project root if it exists) |
+| `--baseline <FILE>` | Baseline file of known findings that do not fail the run (default: `baseline` from the configuration, or `.ignition-lint-baseline.json` in the project root if it exists) |
 | `--update-baseline` | Write all current findings to the baseline file |
 | `--prune-baseline` | Remove baseline entries whose findings were fixed |
 
@@ -100,7 +100,7 @@ Lints files and directories (default: `.`). A directory is searched for Ignition
 | Option | |
 |---|---|
 | `--no-cache` | Do not read or write the result cache |
-| `--cache-dir <DIR>` | Directory of the result cache (default: `.iglint_cache` in the project root) |
+| `--cache-dir <DIR>` | Directory of the result cache (default: `.ignition_lint_cache` in the project root) |
 | `--threads <N>` | Number of worker threads (default: one per CPU) |
 
 ### Standard input
@@ -109,59 +109,59 @@ Lints files and directories (default: `.`). A directory is searched for Ignition
 |---|---|
 | `--stdin-filename <PATH>` | Lint standard input as if it were this file. With `--fix`, the fixed text is written to standard output |
 
-## `iglint baseline`
+## `ignition-lint baseline`
 
 ```text
-iglint baseline [OPTIONS] [PATHS]...
+ignition-lint baseline [OPTIONS] [PATHS]...
 ```
 
-Writes a baseline of the current findings, so that only new findings fail. Same as `iglint check --update-baseline`, and accepts the same options as `check`. See [Baseline](/guides/baseline/).
+Writes a baseline of the current findings, so that only new findings fail. Same as `ignition-lint check --update-baseline`, and accepts the same options as `check`. See [Baseline](/guides/baseline/).
 
-## `iglint rules`
+## `ignition-lint rules`
 
 ```text
-iglint rules [--category <CATEGORY>] [--format text|json]
+ignition-lint rules [--category <CATEGORY>] [--format text|json]
 ```
 
 Lists the rules with code, name, severity, fix availability, default and summary. `--category` takes a prefix such as `SCR` or a name such as `scripts`. `--format json` includes each rule's options with their types and defaults, its ign-lint equivalent and its documentation.
 
-## `iglint rule`
+## `ignition-lint rule`
 
 ```text
-iglint rule [OPTIONS] [RULE]
+ignition-lint rule [OPTIONS] [RULE]
 ```
 
 Shows the documentation of a rule, by code or name, as Markdown: the same text as the [rule pages](/reference/rules/). `--all` shows every rule; `--output-format json` prints the rule's metadata as JSON.
 
-## `iglint migrate`
+## `ignition-lint migrate`
 
 ```text
-iglint migrate [OPTIONS]
+ignition-lint migrate [OPTIONS]
 ```
 
-Converts an ign-lint `rule_config.json` (and whitelist) to `iglint.toml` and a baseline. See [Migrating from ign-lint](/guides/migrating-from-ign-lint/).
+Converts an ign-lint `rule_config.json` (and whitelist) to `ignition-lint.toml` and a baseline. See [Migrating from ign-lint](/guides/migrating-from-ign-lint/).
 
 | Option | |
 |---|---|
 | `--config <FILE>` | The ign-lint configuration to convert (default: `rule_config.json`) |
 | `--whitelist <FILE>` | The ign-lint whitelist (default: `.ignition-lint-whitelist.txt` or `.whitelist.txt` next to the configuration, if present) |
-| `--output <FILE>` | Where to write the iglint configuration (default: `iglint.toml` next to the ign-lint configuration) |
-| `--baseline <FILE>` | Where to write the baseline of the whitelisted files' findings (default: `.iglint-baseline.json` next to the iglint configuration) |
+| `--output <FILE>` | Where to write the ignition-lint configuration (default: `ignition-lint.toml` next to the ign-lint configuration) |
+| `--baseline <FILE>` | Where to write the baseline of the whitelisted files' findings (default: `.ignition-lint-baseline.json` next to the ignition-lint configuration) |
 | `--force` | Overwrite existing files |
 | `--dry-run` | Print the configuration instead of writing files |
 
-## `iglint server`
+## `ignition-lint server`
 
 ```text
-iglint server
+ignition-lint server
 ```
 
 Runs the language server (LSP over standard input and output), for editor integrations. See [Editors](/guides/editors/).
 
-## `iglint ign-lint`
+## `ignition-lint ign-lint`
 
 ```text
-iglint ign-lint [OPTIONS] [FILE]...
+ignition-lint ign-lint [OPTIONS] [FILE]...
 ```
 
 Lints Perspective `view.json` files with the command-line interface and output format of ign-lint 0.6.4. The binary behaves the same when it is called through a link named `ign-lint`.
@@ -190,10 +190,10 @@ Lints Perspective `view.json` files with the command-line interface and output f
 | `--fix-dry-run` | Report results and print the proposed fixes |
 | `--fix-rules <A,B>` | Only apply fixes of these rules (overrides `allow_fix: false`) |
 
-## `iglint generate-docs`
+## `ignition-lint generate-docs`
 
 ```text
-iglint generate-docs [--output-dir <DIR>] [--check]
+ignition-lint generate-docs [--output-dir <DIR>] [--check]
 ```
 
-A command for iglint's own development, not listed in `--help`: writes the rule reference (`docs/rules/*.md`) from the rule metadata. `--check` only checks that the pages are up to date and exits with `1` when they are not; CI runs it. The rule pages of this site are copies of those files.
+A command for ignition-lint's own development, not listed in `--help`: writes the rule reference (`docs/rules/*.md`) from the rule metadata. `--check` only checks that the pages are up to date and exits with `1` when they are not; CI runs it. The rule pages of this site are copies of those files.

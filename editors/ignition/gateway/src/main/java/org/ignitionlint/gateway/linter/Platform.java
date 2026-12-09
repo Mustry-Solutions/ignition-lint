@@ -1,22 +1,23 @@
 package org.ignitionlint.gateway.linter;
 
 import java.util.Locale;
+import org.ignitionlint.common.IgnitionLintConstants;
 
 /** The linter builds the gateway jar carries, and which one fits the running JVM. */
 public enum Platform {
-    LINUX_X64("linux-x64", "tar.gz", "iglint"),
-    LINUX_ARM64("linux-arm64", "tar.gz", "iglint"),
-    MACOS("macos", "tar.gz", "iglint"),
-    WINDOWS_X64("windows-x64", "zip", "iglint.exe");
+    LINUX_X64("linux-x64", "tar.gz", ""),
+    LINUX_ARM64("linux-arm64", "tar.gz", ""),
+    MACOS("macos", "tar.gz", ""),
+    WINDOWS_X64("windows-x64", "zip", ".exe");
 
     private final String id;
     private final String extension;
-    private final String executable;
+    private final String executableSuffix;
 
-    Platform(String id, String extension, String executable) {
+    Platform(String id, String extension, String executableSuffix) {
         this.id = id;
         this.extension = extension;
-        this.executable = executable;
+        this.executableSuffix = executableSuffix;
     }
 
     public String id() {
@@ -25,16 +26,16 @@ public enum Platform {
 
     /** The archive's name in the release and in the gateway jar. */
     public String archiveName() {
-        return "iglint-" + id + "." + extension;
+        return IgnitionLintConstants.LINTER_NAME + "-" + id + "." + extension;
     }
 
     /** The folder inside the archive that holds the binary. */
     public String archiveFolder() {
-        return "iglint-" + id;
+        return IgnitionLintConstants.LINTER_NAME + "-" + id;
     }
 
     public String executable() {
-        return executable;
+        return IgnitionLintConstants.LINTER_NAME + executableSuffix;
     }
 
     public boolean isZip() {

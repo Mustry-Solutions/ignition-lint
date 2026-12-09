@@ -1,13 +1,13 @@
 ---
 title: Expressions and bindings
-description: What iglint finds in Perspective bindings, transforms and Ignition expressions. Syntax errors, unknown functions, argument counts, unresolved property references and tag binding mistakes.
+description: What ignition-lint finds in Perspective bindings, transforms and Ignition expressions. Syntax errors, unknown functions, argument counts, unresolved property references and tag binding mistakes.
 ---
 
-Bindings are where a Perspective view gets its data, and a broken binding fails quietly: the property shows `null` or an error overlay, and nothing is written to a log you would look at. iglint parses every expression with a parser tested against Ignition's own expression parser, and resolves every property reference against the view.
+Bindings are where a Perspective view gets its data, and a broken binding fails quietly: the property shows `null` or an error overlay, and nothing is written to a log you would look at. ignition-lint parses every expression with a parser tested against Ignition's own expression parser, and resolves every property reference against the view.
 
 Expressions are checked wherever they occur: expression and expression-structure bindings, tag bindings in expression mode, query binding parameters, expression transforms, map transforms, session properties, expression tags, derived tags and bound tag and alarm properties.
 
-All examples are invented; the messages are iglint's.
+All examples are invented; the messages are ignition-lint's.
 
 ## Syntax errors
 
@@ -116,4 +116,4 @@ Script transforms are also linted as scripts, with the header `def transform(sel
 | `VIEW019` | an output parameter that is never written (opt-in) |
 | `BIND011` | obvious literal type errors such as `"a" * 2` (opt-in) |
 
-`VIEW015` is one of the rules ign-lint has too, but iglint matches references exactly (`{view.custom.foobar}` is not a use of `foo`), treats script assignments as writes, not reads, and stays silent when a script uses a property container in a way it cannot follow. Its fix removes the property and its `propConfig` entry.
+`VIEW015` is one of the rules ign-lint has too, but ignition-lint matches references exactly (`{view.custom.foobar}` is not a use of `foo`), treats script assignments as writes, not reads, and stays silent when a script uses a property container in a way it cannot follow. Its fix removes the property and its `propConfig` entry.

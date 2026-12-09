@@ -2,7 +2,7 @@
 
 This document specifies the observable behaviour of **ign-lint**
 (`ignition-lint`, PyPI `ign-lint`, https://github.com/bw-design-group/ignition-lint,
-MIT) so that iglint can support every feature without reading its code.
+MIT) so that ignition-lint can support every feature without reading its code.
 
 * Reference version: **v0.6.4** (tag `v0.6.4`, commit `dace01d`, 2026-08-31).
   `main` is identical to `v0.6.4`. Unreleased work on `dev` is summarised in
@@ -12,28 +12,28 @@ MIT) so that iglint can support every feature without reading its code.
   findings depend on the installed pylint version).
 * Projects that still pin **v0.6.3** are covered too: see
   [0.6.3 and 0.6.4](#063-and-064) below.
-* "Bug" marks behaviour we believe is wrong. iglint is correct, not
+* "Bug" marks behaviour we believe is wrong. ignition-lint is correct, not
   bug-compatible, but parity tests must know where outputs differ. Every
   bug listed here was reproduced; the probe views in
-  `crates/iglint_linter/tests/fixtures/ign-lint/probes/` pin most of them.
+  `crates/ignition_lint_linter/tests/fixtures/ign-lint/probes/` pin most of them.
 
 ### 0.6.3 and 0.6.4
 
 v0.6.4 (compared on the PyPI wheels of both releases) changed only this;
 every other module is identical:
 
-| | v0.6.3 | v0.6.4 | iglint |
+| | v0.6.3 | v0.6.4 | ignition-lint |
 |---|---|---|---|
-| `allow_fix` in a rule entry | Not read: ignored, whatever its value. | Must be a JSON boolean (else `Error creating rule {name}: allow_fix must be true or false; got {v!r}` and the rule does not run); `false` keeps the rule's findings but `--fix` / `--fix-dry-run` skip it; an explicit `--fix-rules` overrides it; `Note: allow_fix has no effect on {name} ...` for rules without fixes. The rule list printed at start-up shows `, allow_fix=false`. | 0.6.4 (`unfixable` after `iglint migrate`). |
-| `ExcessiveContextDataRule` | Four detectors (array size, siblings, depth, data points); kwargs may also be passed positionally. | Adds the value-length detector (`max_value_length`, default 10000 characters, [5.7](#57-excessivecontextdatarule)); kwargs are keyword-only. A 0.6.4 configuration that sets `max_value_length` fails to create the rule in 0.6.3 (`TypeError`). | 0.6.4: long strings in view `custom` are reported. To match a 0.6.3 CI, set `max-value-length` very high in `iglint.toml` (or `max_value_length` in `rule_config.json`, which 0.6.3 itself rejects). |
+| `allow_fix` in a rule entry | Not read: ignored, whatever its value. | Must be a JSON boolean (else `Error creating rule {name}: allow_fix must be true or false; got {v!r}` and the rule does not run); `false` keeps the rule's findings but `--fix` / `--fix-dry-run` skip it; an explicit `--fix-rules` overrides it; `Note: allow_fix has no effect on {name} ...` for rules without fixes. The rule list printed at start-up shows `, allow_fix=false`. | 0.6.4 (`unfixable` after `ignition-lint migrate`). |
+| `ExcessiveContextDataRule` | Four detectors (array size, siblings, depth, data points); kwargs may also be passed positionally. | Adds the value-length detector (`max_value_length`, default 10000 characters, [5.7](#57-excessivecontextdatarule)); kwargs are keyword-only. A 0.6.4 configuration that sets `max_value_length` fails to create the rule in 0.6.3 (`TypeError`). | 0.6.4: long strings in view `custom` are reported. To match a 0.6.3 CI, set `max-value-length` very high in `ignition-lint.toml` (or `max_value_length` in `rule_config.json`, which 0.6.3 itself rejects). |
 | `PropertyAccessRule`, `PropertyPersistenceRule` | Do not exist: `Unknown rule in config: {name}`. | New, inert until configured ([5.8](#58-propertyaccessrule), [5.9](#59-propertypersistencerule)). | 0.6.4. |
 | `--fix-rules` | Names that match no rule are ignored silently. | Prints a warning for names that match no loaded rule and for rules without fix support. | 0.6.4. |
 | Node order of `propConfig`-only properties | Hash order of a set: varies between runs, so `--debug-nodes` / `--debug-output` and the order of some findings are not reproducible. | Sorted. | Sorted. |
 
 Every configuration valid for 0.6.3 is valid for 0.6.4 and is read the same
 way, except a non-boolean `allow_fix` (ignored by 0.6.3, a creation error in
-0.6.4 and iglint). `iglint ign-lint` and `iglint migrate` accept both;
-`iglint ign-lint --version` prints `ign-lint 0.6.4 (iglint <version>
+0.6.4 and ignition-lint). `ignition-lint ign-lint` and `ignition-lint migrate` accept both;
+`ignition-lint ign-lint --version` prints `ign-lint 0.6.4 (ignition-lint <version>
 compatibility mode)`.
 
 Contents
@@ -1242,7 +1242,7 @@ Counts after `--fix` are the post-fix counts.
 
 ### 9.1 Normal stdout
 
-Per run (the golden `crates/iglint_linter/tests/fixtures/ign-lint/cli-default.stdout.txt`
+Per run (the golden `crates/ignition_lint_linter/tests/fixtures/ign-lint/cli-default.stdout.txt`
 shows a full example):
 
 ```text
@@ -1456,8 +1456,8 @@ fails with exit 1 unless the consumer repository provides it or overrides
 Parallel pre-commit batches are what the `_pid*_batch*` report naming and
 the 5-second clean-up guard exist for.
 
-iglint's `.pre-commit-hooks.yaml` has a drop-in hook with the same id,
-`ign-lint`: entry `iglint ign-lint`, the same `types`, `files`, default
+ignition-lint's `.pre-commit-hooks.yaml` has a drop-in hook with the same id,
+`ign-lint`: entry `ignition-lint ign-lint`, the same `types`, `files`, default
 `args` and `pass_filenames`, so a repository switches by changing only
 `repo` and `rev`, and its `args` overrides keep working. Like ign-lint
 0.6.4, the hook exits with status 1 when the default
@@ -1518,13 +1518,13 @@ its changelog:
   and used as a fallback.
 * Glob results are filtered by domain instead of the name `view.json`.
 
-None of this is released; iglint should plan for it but parity tests target
+None of this is released; ignition-lint should plan for it but parity tests target
 v0.6.4.
 
 ## 13. Bug list
 
 Reproduced against 0.6.4. "Probe" refers to
-`crates/iglint_linter/tests/fixtures/ign-lint/probes/`.
+`crates/ignition_lint_linter/tests/fixtures/ign-lint/probes/`.
 
 | # | Area | Bug | Probe |
 |---|---|---|---|

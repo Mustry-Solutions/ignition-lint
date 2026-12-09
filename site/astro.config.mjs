@@ -28,7 +28,7 @@ const ruleGroups = readRuleIndex().map((category) => ({
  */
 function cname() {
 	return {
-		name: 'iglint-cname',
+		name: 'ignition-lint-cname',
 		hooks: {
 			'astro:build:done': ({ dir }) => {
 				const { protocol, hostname } = new URL(SITE_URL);
@@ -43,6 +43,10 @@ export default defineConfig({
 	site: SITE_URL,
 	base: BASE,
 	trailingSlash: 'always',
+	// The page of the former name `iglint`.
+	redirects: {
+		'/what-iglint-does-not-catch/': '/what-ignition-lint-does-not-catch/',
+	},
 	markdown: {
 		// No smart punctuation: it would turn `--` into dashes and quotes into
 		// curly quotes outside code.
@@ -50,7 +54,7 @@ export default defineConfig({
 	},
 	integrations: [
 		starlight({
-			title: 'iglint',
+			title: 'ignition-lint',
 			description:
 				'A fast, precise linter for Ignition 8.3 projects: Perspective views, Jython 2.7 scripts, expressions and gateway resources.',
 			logo: { src: './src/assets/mustry-mark.svg', alt: 'Mustry Solutions' },
@@ -69,14 +73,14 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'What iglint checks',
+					label: 'What ignition-lint checks',
 					items: [
 						{ label: 'Overview', slug: 'checks' },
 						{ label: 'Scripts', slug: 'checks/scripts' },
 						{ label: 'Expressions and bindings', slug: 'checks/expressions-and-bindings' },
 						{ label: 'References between resources', slug: 'checks/references' },
 						{ label: 'Security, performance, accessibility', slug: 'checks/security-performance-accessibility' },
-						{ label: 'What iglint does not catch', slug: 'what-iglint-does-not-catch' },
+						{ label: 'What ignition-lint does not catch', slug: 'what-ignition-lint-does-not-catch' },
 					],
 				},
 				{
@@ -106,7 +110,7 @@ export default defineConfig({
 				{
 					label: 'Project',
 					items: [
-						{ label: 'How iglint is validated', slug: 'project/validation' },
+						{ label: 'How ignition-lint is validated', slug: 'project/validation' },
 						{ label: 'FAQ and troubleshooting', slug: 'project/faq' },
 						{ label: 'Contributing', slug: 'project/contributing' },
 						{ label: 'License', slug: 'project/license' },

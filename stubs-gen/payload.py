@@ -12,7 +12,7 @@ regs, introspect, out = sys.argv[1:4]
 with open(regs) as f:
     data = f.read()
 parts = [
-    "IGLINT_LIBRARY = True\n",
+    "IGNITION_LINT_LIBRARY = True\n",
     "import json as _json\n",
     "REGISTRATIONS = _json.loads(%r)\n" % data,
 ]

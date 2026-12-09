@@ -78,7 +78,8 @@ def test_status_reports_the_bundled_linter(lint_api):
     body = response.json()
     assert set(body) == STATUS_KEYS
     assert body["available"] is True
-    assert body["version"].startswith("iglint ")
+    # The bundled linter's name: ignition-lint, or iglint for releases up to 0.1.0.
+    assert body["version"].startswith(("ignition-lint ", "iglint "))
     assert body["platform"] == "linux-x64"
 
 

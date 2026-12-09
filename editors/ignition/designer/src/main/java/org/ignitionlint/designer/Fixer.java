@@ -34,9 +34,12 @@ import org.slf4j.LoggerFactory;
 public final class Fixer {
     private static final Logger logger =
             LoggerFactory.getLogger(IgnitionLintConstants.LOGGER_PREFIX + ".Designer.Fixer");
-    /** A suppression at the start of a comment, the only place the linter reads one. */
+    // Both names are accepted, but write iglint so a gateway with an older overridden binary
+    // can still read suppressions made in the Designer.
+    private static final String SUPPRESSION_MARKER = "iglint";
     private static final Pattern SUPPRESSION =
-            Pattern.compile("#\\s*iglint:\\s*ignore(-file)?\\s*(?:\\[([^\\]]*)])?");
+            Pattern.compile(
+                    "#\\s*(?<marker>ignition-lint|iglint):\\s*ignore(?<file>-file)?\\s*(?:\\[(?<codes>[^\\]]*)])?");
 
     private final DesignerContext context;
     private final LintClient client;
@@ -102,9 +105,7 @@ public final class Fixer {
                 && fileOf(finding) != null;
     }
 
-    /**
-     * Adds {@code # iglint: ignore[CODE]} to the line the finding starts on in the current text.
-     */
+    /** Adds a suppression of the finding's code to the line it starts on in the current text. */
     public void suppress(Finding finding) {
         ResourceFile file = fileOf(finding);
         if (file == null) {
@@ -131,9 +132,9 @@ public final class Fixer {
     /**
      * The text with a suppression of {@code code} on a 1-based line. The linter reads a suppression
      * only at the start of a comment and only for findings that start on the comment's line: an
-     * existing {@code # iglint: ignore[...]} there takes the code, another comment gets the
-     * suppression in front of it. Null when the line does not exist, or ends inside a string or
-     * with a backslash continuation, where a comment cannot go.
+     * existing suppression comment there takes the code, another comment gets the suppression in
+     * front of it. Null when the line does not exist, or ends inside a string or with a backslash
+     * continuation, where a comment cannot go.
      */
     public static String withSuppression(String text, int line, String code) {
         List<PythonLines.Line> lines = PythonLines.of(text);
@@ -145,7 +146,7 @@ public final class Fixer {
             return null;
         }
         int end = l.end() > l.start() && text.charAt(l.end() - 1) == '\r' ? l.end() - 1 : l.end();
-        String suppression = "# iglint: ignore[" + code + "]";
+        String suppression = "# " + SUPPRESSION_MARKER + ": ignore[" + code + "]";
         String result;
         if (l.comment() < 0) {
             result = text.substring(l.start(), end).stripTrailing() + "  " + suppression;
@@ -154,33 +155,36 @@ public final class Fixer {
             Matcher m = SUPPRESSION.matcher(comment);
             boolean isSuppression =
                     m.lookingAt()
-                            && (m.group(2) != null
+                            && (m.group("codes") != null
                                     || m.end() == comment.length()
                                     || comment.charAt(m.end()) == ' '
                                     || comment.charAt(m.end()) == '#');
             if (!isSuppression) {
                 String before = text.substring(l.start(), l.comment()).stripTrailing();
                 result = before + "  " + suppression + "  " + comment;
-            } else if (m.group(1) != null) {
+            } else if (m.group("file") != null) {
                 // ignore-file: a file-wide suppression is the user's; leave the line alone
                 return null;
-            } else if (m.group(2) == null) {
-                // a bare `ignore` suppresses every rule already
-                return text;
             } else {
-                String codes = m.group(2).trim();
-                for (String existing : codes.split("\\s*,\\s*")) {
-                    if (existing.equals(code)) {
-                        return text;
-                    }
+                int markerStart = l.comment() + m.start("marker");
+                int markerEnd = l.comment() + m.end("marker");
+                String prefix = text.substring(l.start(), markerStart) + SUPPRESSION_MARKER;
+                String codeList = m.group("codes");
+                if (codeList == null
+                        || List.of(codeList.trim().split("\\s*,\\s*")).contains(code)) {
+                    // A bare ignore or a list that includes the code already suppresses it.
+                    result = prefix + text.substring(markerEnd, end);
+                } else {
+                    String codes = codeList.trim();
+                    String joined = codes.isEmpty() ? code : codes + ", " + code;
+                    int listStart = l.comment() + m.start("codes");
+                    int listEnd = l.comment() + m.end("codes");
+                    result =
+                            prefix
+                                    + text.substring(markerEnd, listStart)
+                                    + joined
+                                    + text.substring(listEnd, end);
                 }
-                String joined = codes.isEmpty() ? code : codes + ", " + code;
-                int listStart = l.comment() + m.start(2);
-                int listEnd = l.comment() + m.end(2);
-                result =
-                        text.substring(l.start(), listStart)
-                                + joined
-                                + text.substring(listEnd, end);
             }
         }
         return text.substring(0, l.start()) + result + text.substring(end);

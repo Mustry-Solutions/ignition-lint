@@ -1,7 +1,7 @@
 // Copies the documentation that lives next to the code into the site, before
 // every `npm run dev` and `npm run build`:
 //
-// * docs/rules/*.md (written by `iglint generate-docs` from the rule metadata)
+// * docs/rules/*.md (written by `ignition-lint generate-docs` from the rule metadata)
 //   -> src/content/docs/reference/rules/, plus the rules overview page;
 // * docs/compat/ign-lint-differences.md -> reference/ign-lint-differences.md;
 // * docs/internal/fix-safety.md -> internals/fix-safety.md;
@@ -128,7 +128,7 @@ for (const category of categories) {
 				rewriteLinks(body, repoPath).trimEnd() +
 				sourceNote(
 					repoPath,
-					`Generated from the rule metadata by \`iglint generate-docs\`; \`iglint rule ${rule.code}\` prints the same page in the terminal.`,
+					`Generated from the rule metadata by \`ignition-lint generate-docs\`; \`ignition-lint rule ${rule.code}\` prints the same page in the terminal.`,
 				),
 		);
 		count++;
@@ -144,10 +144,10 @@ const onByDefault = categories.flatMap((c) => c.rules).filter((r) => r.enabled).
 const withFix = categories.flatMap((c) => c.rules).filter((r) => r.fix !== 'no').length;
 let overview = frontmatter({
 	title: 'Rules',
-	description: `All ${count} iglint rules by category, with severity, default and fix availability.`,
+	description: `All ${count} ignition-lint rules by category, with severity, default and fix availability.`,
 	editUrl: false,
 });
-overview += `iglint has **${count} rules** in ${categories.length} categories. **${onByDefault}** run by default; enable the others with \`select\` or \`extend-select\` ([configuration](/guides/configuration/)). **${withFix}** can fix findings: *always* or *sometimes* means \`iglint check --fix\` can repair a finding of the rule, and fixes that are not proven safe also need \`--unsafe-fixes\` (see [safe and unsafe fixes](/what-iglint-does-not-catch/#safe-and-unsafe-fixes)).\n\n`;
+overview += `ignition-lint has **${count} rules** in ${categories.length} categories. **${onByDefault}** run by default; enable the others with \`select\` or \`extend-select\` ([configuration](/guides/configuration/)). **${withFix}** can fix findings: *always* or *sometimes* means \`ignition-lint check --fix\` can repair a finding of the rule, and fixes that are not proven safe also need \`--unsafe-fixes\` (see [safe and unsafe fixes](/what-ignition-lint-does-not-catch/#safe-and-unsafe-fixes)).\n\n`;
 overview += `Selectors accept the code (\`SCR101\`), the name (\`undefined-name\`), a code prefix (\`SCR1\`), a category (\`SCR\`) or \`ALL\`.\n\n`;
 for (const category of categories) {
 	overview += `## ${category.title} (\`${category.prefix}\`)\n\n`;
@@ -157,7 +157,7 @@ for (const category of categories) {
 	}
 	overview += '\n';
 }
-overview += sourceNote('docs/rules/README.md', 'Generated from the rule metadata by `iglint generate-docs`.');
+overview += sourceNote('docs/rules/README.md', 'Generated from the rule metadata by `ignition-lint generate-docs`.');
 write('reference/rules/index', overview);
 
 // Other documents.
@@ -165,7 +165,7 @@ const documents = [
 	{
 		repoPath: 'docs/compat/ign-lint-differences.md',
 		title: 'Differences from ign-lint',
-		description: 'Every place where iglint intentionally reports something different from ign-lint 0.6.4, and why.',
+		description: 'Every place where ignition-lint intentionally reports something different from ign-lint 0.6.4, and why.',
 	},
 	{
 		repoPath: 'docs/internal/fix-safety.md',
@@ -175,7 +175,7 @@ const documents = [
 	{
 		repoPath: 'CHANGELOG.md',
 		title: 'Changelog',
-		description: 'Notable changes to iglint.',
+		description: 'Notable changes to ignition-lint.',
 	},
 ];
 for (const doc of documents) {

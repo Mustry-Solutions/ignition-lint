@@ -1,16 +1,16 @@
 # Intended differences from ign-lint 0.6.4
 
-iglint reproduces every finding of ign-lint's view rules, with ign-lint's
-node paths and wording in `iglint ign-lint` mode, except where ign-lint is
+ignition-lint reproduces every finding of ign-lint's view rules, with ign-lint's
+node paths and wording in `ignition-lint ign-lint` mode, except where ign-lint is
 wrong. This page lists those places. Each one is pinned:
 
-* the parity test `crates/iglint/tests/ign_lint_parity.rs` compares iglint
+* the parity test `crates/ignition_lint/tests/ign_lint_parity.rs` compares ignition-lint
   with the recorded ign-lint output of every fixture view and every
-  configuration variant (`crates/iglint_linter/tests/fixtures/ign-lint/`);
+  configuration variant (`crates/ignition_lint_linter/tests/fixtures/ign-lint/`);
 * every accepted mismatch is an entry in
-  `crates/iglint_linter/tests/fixtures/ign-lint/differences/*.json` with its
+  `crates/ignition_lint_linter/tests/fixtures/ign-lint/differences/*.json` with its
   reason, and an entry that no longer matches fails the test;
-* iglint's own behaviour in those cases is asserted by the rule's unit tests.
+* ignition-lint's own behaviour in those cases is asserted by the rule's unit tests.
 
 Bug numbers refer to the bug list in [ign-lint.md](ign-lint.md#13-bug-list).
 Counts are entries in the difference files (one per view, variant and
@@ -19,7 +19,7 @@ finding).
 ## Not compared
 
 * `PylintScriptRule`: see [its section](#pylintscriptrule-scr900-and-the-native-scr-rules).
-  Its findings depend on the installed pylint, and iglint lints each script
+  Its findings depend on the installed pylint, and ignition-lint lints each script
   as Ignition compiles it instead of ign-lint's combined file, so lines,
   wrappers and the set of messages differ by design. The parity test leaves
   its findings out on both sides and does not run `SCR900`.
@@ -32,10 +32,10 @@ finding).
   aborts the whole run with a `RecursionError` traceback (exit 1) from
   about 500 levels of JSON nesting (250 nested components); from about
   10,000 levels already Python's `json` module fails the same way.
-  `iglint ign-lint` lints views of any depth up to iglint's limit of 8,192
+  `ignition-lint ign-lint` lints views of any depth up to ignition-lint's limit of 8,192
   levels (`VIEW001`), and treats deeper files like invalid JSON, as
   ign-lint treats every file it cannot read: the run stops with exit
-  code 1. Before, `iglint ign-lint` rejected views nested more than 128
+  code 1. Before, `ignition-lint ign-lint` rejected views nested more than 128
   levels as invalid JSON.
 * Fixes edit the original text in place; ign-lint re-serialises the whole
   file and drops the final newline (bug 31).
@@ -49,9 +49,9 @@ finding).
 * **Abbreviations are whole words** (bug 6). ign-lint replaces abbreviation
   substrings before matching, so `idleTimer`, `restartButton`, `clientPanel`
   or `urlParams` fail camelCase while names containing `ID`, `AI`, `IP`, ...
-  pass SCREAMING_SNAKE_CASE and lower case. iglint accepts the first group
+  pass SCREAMING_SNAKE_CASE and lower case. ignition-lint accepts the first group
   and reports the second (78 extra, 8 missing).
-* **Leading abbreviations in camelCase.** iglint accepts an abbreviation
+* **Leading abbreviations in camelCase.** ignition-lint accepts an abbreviation
   from `allowed-abbreviations` (not the built-in list) as the whole name or
   the first word of a camelCase name (`ID`, `IMLocation`), which ign-lint
   reports.
@@ -88,7 +88,7 @@ finding).
   need no entry for this.
 * Outside a project (a lone view, as in the fixtures), the rename is also
   unsafe when a script of the view calls a name that may be a project
-  library function (`lib.util.f()`, an undefined name): iglint cannot
+  library function (`lib.util.f()`, an undefined name): ignition-lint cannot
   check that it is not a frame builtin such as `eval` under another name,
   which could look the component up (6 entries, one per view).
 * Unknown kwargs are reported as configuration notices instead of being
@@ -136,7 +136,7 @@ The expression and property binding part:
 * `BIND005` checks the references in every expression of a binding:
   query parameters, tag history and HTTP binding expressions and map
   transform expressions too, not only expression bindings, structure
-  leaves and expression transforms. In `iglint ign-lint` these are
+  leaves and expression transforms. In `ignition-lint ign-lint` these are
   reported at ign-lint style paths (`{binding}.{parameter}` for a query
   parameter).
 
@@ -168,13 +168,13 @@ The expression and property binding part:
   properties that the text never names.
 * Outside a project (a lone view, as in the fixtures), a script that
   calls a name that may be a project library function (`lib.util.f()`,
-  an undefined name) makes the fix unsafe: iglint cannot check that the
+  an undefined name) makes the fix unsafe: ignition-lint cannot check that the
   name is not a frame builtin such as `eval` under another name, which
   could read any property. ign-lint offers a safe fix.
 * A view whose scripts call a project library function do not report any
   of its `custom` or `params` as unused when some library module evaluates
   computed strings or reaches a frame: such a module rebinds its names, so
-  the called function is no longer a plain function and iglint treats the
+  the called function is no longer a plain function and ignition-lint treats the
   call as reading every property it could reach (the deliberate precision
   cost of the frame and introspection analysis). ign-lint reports the
   properties its text never names. The parity harness classes these as
@@ -190,13 +190,13 @@ The expression and property binding part:
 
 `PylintScriptRule` maps to `SCR900`, which runs the real pylint, and to every
 default rule of the `SCR` category that no other ign-lint rule names
-(iglint's native script checks; rules added later join automatically).
+(ignition-lint's native script checks; rules added later join automatically).
 
 * **Configuration.** `pylintrc` and `category_mapping` configure `SCR900`
   (`pylintrc` is relative to the project root, which is the current
-  directory in `iglint ign-lint`); `severity` is `SCR900`'s severity for
+  directory in `ignition-lint ign-lint`); `severity` is `SCR900`'s severity for
   categories the mapping leaves out. `debug`, `batch_mode` and `debug_dir`
-  are reported as ignored: iglint always lints everything in one pylint
+  are reported as ignored: ignition-lint always lints everything in one pylint
   run and writes no debug files (bug 16). The native rules take no kwargs
   and keep their own defaults, except that `category_mapping` sets their
   severity like that of their pylint counterparts: error-level rules take
@@ -205,12 +205,12 @@ default rule of the `SCR` category that no other ign-lint rule names
   error instead of an error counted as a warning (bug 17).
 * **Disabling.** `"PylintScriptRule": {"enabled": false}` disables
   `SCR900` and the native rules: ign-lint then did not check scripts at
-  all, and `iglint check` with a legacy configuration keeps that.
-  `iglint migrate` writes `enabled = false` for each of them so they can be
+  all, and `ignition-lint check` with a legacy configuration keeps that.
+  `ignition-lint migrate` writes `enabled = false` for each of them so they can be
   turned back on one by one.
 * **Scope.** ign-lint runs pylint on the scripts of `view.json` files only.
-  `iglint migrate` and `iglint check` with a `rule_config.json` keep that:
-  `SCR900` (and every other rule ign-lint adds to iglint's defaults) is
+  `ignition-lint migrate` and `ignition-lint check` with a `rule_config.json` keep that:
+  `SCR900` (and every other rule ign-lint adds to ignition-lint's defaults) is
   selected for `**/view.json` only. The native rules also lint library
   modules, gateway events and WebDev scripts.
 * **One pylint process per run** over all scripts of all linted files, with
@@ -223,7 +223,7 @@ default rule of the `SCR` category that no other ign-lint rule names
   14). The bundled configuration is ign-lint's `.ignition-pylintrc` with the
   four messages ign-lint's combined-file header disabled added to `disable`.
 * **Locations.** Findings point at the exact range in the file, also inside
-  JSON-escaped scripts; `iglint ign-lint` prints `Line {n}` with the real
+  JSON-escaped scripts; `ignition-lint ign-lint` prints `Line {n}` with the real
   body line instead of the line after it (bug 12). Messages about the
   generated header (naming, docstrings, unused or too many arguments) are
   not reported because Ignition writes the header; other header messages
@@ -252,8 +252,8 @@ default rule of the `SCR` category that no other ign-lint rule names
   (E):` ...) like ign-lint's; within a category they are in file order
   instead of pylint's checker order, and the native rules' findings are
   the rule's plain `•` lines before the groups.
-* **pylint missing or failing** prints one warning for the run (`iglint
-  check`: `warning: SCR900: ...`; `iglint ign-lint`: a `⚠️` line) with how
+* **pylint missing or failing** prints one warning for the run (`ignition-lint
+  check`: `warning: SCR900: ...`; `ignition-lint ign-lint`: a `⚠️` line) with how
   to install or configure it; every other rule still runs and the exit
   status is not affected by it.
 
