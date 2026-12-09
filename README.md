@@ -44,9 +44,7 @@ Benchmarks against ign-lint and how to reproduce them are in
 
 ## Installation
 
-Use VS Code or Cargo until the first release under the `ignition-lint` name.
-
-* Prebuilt binaries for the renamed tool will be attached to its
+* Prebuilt binaries for the renamed tool are attached to its
   [GitHub release](https://github.com/Mustry-Solutions/ignition-lint/releases):
   `ignition-lint-linux-x64.tar.gz`, `ignition-lint-linux-arm64.tar.gz` (static, any
   distribution), `ignition-lint-macos.tar.gz` (Intel and Apple silicon) and

@@ -2,7 +2,7 @@
   "name": "ignition-lint",
   "displayName": "ignition-lint",
   "description": "Fast linter for Ignition 8.3 projects: Perspective views, Jython scripts, expressions and gateway resources.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "mustry-solutions",
   "license": "(MIT OR Apache-2.0)",
   "repository": {

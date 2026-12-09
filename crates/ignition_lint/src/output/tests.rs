@@ -169,11 +169,26 @@ fn output(format: OutputFormat, diagnostics: &[Diagnostic], color: bool) -> Stri
     String::from_utf8(out).unwrap()
 }
 
+fn snapshot_output(format: OutputFormat, diagnostics: &[Diagnostic]) -> String {
+    let rendered = output(format, diagnostics, false);
+    if matches!(format, OutputFormat::Sarif) {
+        // Keep the driver version out of format snapshots. sarif_structure checks its value.
+        let driver_version = format!(r#"          "version": "{}""#, env!("CARGO_PKG_VERSION"));
+        rendered.replacen(
+            &driver_version,
+            r#"          "version": "[workspace version]""#,
+            1,
+        )
+    } else {
+        rendered
+    }
+}
+
 macro_rules! format_snapshot {
     ($test:ident, $format:expr) => {
         #[test]
         fn $test() {
-            insta::assert_snapshot!(output($format, &diagnostics(), false));
+            insta::assert_snapshot!(snapshot_output($format, &diagnostics()));
         }
     };
 }
@@ -223,7 +238,7 @@ fn all_formats() -> [OutputFormat; 11] {
 fn empty() {
     let mut all = String::new();
     for format in all_formats() {
-        all.push_str(&format!("--- {format:?}\n{}", output(format, &[], false)));
+        all.push_str(&format!("--- {format:?}\n{}", snapshot_output(format, &[])));
     }
     insta::assert_snapshot!(all);
 }
@@ -298,7 +313,7 @@ fn sarif_structure() {
     let run = &runs[0];
     let driver = &run["tool"]["driver"];
     assert_eq!(driver["name"], "ignition-lint");
-    assert!(driver["version"].is_string());
+    assert_eq!(driver["version"], env!("CARGO_PKG_VERSION"));
     let rules = driver["rules"].as_array().unwrap();
     assert_eq!(rules.len(), 3);
     for rule in rules {

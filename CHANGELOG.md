@@ -7,10 +7,12 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Changed
 
-- iglint is now called ignition-lint: the binary, the PyPI package
-  (`pip install ignition-lint`), the configuration file
+- iglint is now called ignition-lint: the binary, the Python package metadata,
+  the configuration file
   (`ignition-lint.toml`, `.ignition-lint.toml`, `[tool.ignition-lint]`),
   the baseline (`.ignition-lint-baseline.json`), suppression comments
   (`# ignition-lint: ignore[...]`), the release archives
@@ -19,8 +21,9 @@ from 0.1.0 on.
   `ignitionLint.*`). The former names are still read: `iglint.toml`,
   `.iglint.toml`, `[tool.iglint]`, `.iglint-baseline.json`,
   `# iglint: ignore[...]`, the language server's `iglint` settings section
-  and the extension's `iglint.*` settings. The current name wins when both
-  exist.
+  and the extension's `iglint.*` settings. Current standalone files take
+  precedence over their former names in the same directory. Within
+  `pyproject.toml`, the current settings table takes precedence.
 - A binary named `ignition-lint` now runs the ignition-lint CLI; only a
   binary named `ign-lint` (or `ignition-lint ign-lint`) runs the ign-lint
   compatibility mode.
@@ -30,11 +33,12 @@ from 0.1.0 on.
 
 ### Added
 
-- The Ignition module (`editors/ignition`) runs iglint on an Ignition 8.3
-  gateway and shows the findings in the Designer: underlines in the script
+- The Ignition module (`editors/ignition`) runs ignition-lint on an Ignition 8.3
+  or 2027 gateway and shows the findings in the Designer: underlines in the script
   editors, a Problems panel, status bar counts and Project Browser badges,
   with go-to, fixes and suppressions. Releases attach it as
-  `Ignition-Lint-<version>.modl`.
+  `Ignition-Lint-<version>.modl` for 8.3.3 and newer 8.3 gateways or
+  `Ignition-Lint-2027-<version>.modl` for Ignition 2027.
 
 ### Fixed
 
@@ -1773,5 +1777,6 @@ before the first release; all of it is part of 0.1.0.
   new rule `VIEW007 invalid-utf8` reports the invalid bytes (Ignition
   replaces them with U+FFFD), and such files get no fixes.
 
-[Unreleased]: https://github.com/Mustry-Solutions/iglint/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Mustry-Solutions/iglint/releases/tag/v0.1.0

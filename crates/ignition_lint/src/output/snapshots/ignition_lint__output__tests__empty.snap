@@ -18,7 +18,7 @@ expression: all
         "driver": {
           "name": "ignition-lint",
           "informationUri": "https://github.com/Mustry-Solutions/ignition-lint",
-          "version": "0.1.0",
+          "version": "[workspace version]",
           "rules": []
         }
       },

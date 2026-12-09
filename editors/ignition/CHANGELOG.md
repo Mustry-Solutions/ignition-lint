@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
 - Added a separate module for Ignition 2027 (`Ignition-Lint-2027-<version>.modl`).
@@ -16,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lowered the required Ignition version to 8.3.3.
 - Changed the linter's name to ignition-lint (it was iglint). The Designer recognises both suppression markers and writes `# iglint: ignore[...]` for compatibility with older binary overrides. The files `ignition-lint.toml`, `.ignition-lint.toml` and `.ignition-lint-baseline.json` are watched alongside the former names.
 - Changed the module id to `org.ignitionlint.IgnitionLint`; uninstall the 0.1.0-beta.1 module before installing this one.
-- Changed release builds to bundle the iglint binaries of the same release.
+- Changed release builds to bundle the ignition-lint binaries of the same release.
 
 ### Fixed
 
