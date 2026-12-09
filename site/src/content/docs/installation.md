@@ -32,13 +32,13 @@ On macOS, use `shasum -a 256 -c --ignore-missing` instead of `sha256sum -c --ign
 
 ## Cargo
 
-With Rust 1.90 or newer, from the release tag:
+With Rust 1.90 or newer:
 
 ```sh
-cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.1.0 ignition-lint
+cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint
 ```
 
-Without `--tag`, Cargo builds the latest commit of the `main` branch.
+Cargo builds the latest commit of the `main` branch. Use `--tag` to select a release that contains the renamed crate.
 
 ## VS Code extension
 

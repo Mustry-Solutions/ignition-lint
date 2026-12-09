@@ -59,7 +59,7 @@ Benchmarks against ign-lint and how to reproduce them are in
 * With Cargo (Rust 1.90 or newer):
 
   ```sh
-  cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.1.0 ignition-lint
+  cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint
   # or, from a clone:
   cargo install --locked --path crates/ignition_lint
   ```

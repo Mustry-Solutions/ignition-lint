@@ -240,6 +240,9 @@ model or the driver.
    the archives of the same run; it is signed when the DigiCert KeyLocker
    secrets (`SM_*`) are set and attached as `Ignition-Lint-X.Y.Z.unsigned.modl`
    otherwise, and the repository variable `MODULE_ID` sets its id (see the
-   `modl` job in `.github/workflows/release.yml`). Check the draft and publish it by hand. The
-   wheels are published to PyPI only when the repository variable
-   `PYPI_PUBLISH` is `true` (see the top of `.github/workflows/release.yml`).
+   `modl` job in `.github/workflows/release.yml`). Check the draft and publish it by hand.
+3. The workflow publishes the VSIX to the Marketplace. Choose an extension
+   version newer than the one already listed when releasing an updated VSIX.
+   The workflow publishes the Python distributions after PyPI trusts the
+   workflow and the repository variable `IGNITION_LINT_PYPI_PUBLISH` is
+   `true`. See the top of `.github/workflows/release.yml` for the setup.
