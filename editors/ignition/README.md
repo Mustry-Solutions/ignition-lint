@@ -35,7 +35,8 @@ you save it.
 
 ## Requirements
 
-- Ignition 8.3.8 or newer. Ignition 8.1 is not supported.
+- Ignition 8.3.3 or newer, or Ignition 2027 with the separate `Ignition-Lint-2027` module (a 2027
+  gateway does not load modules built for 8.x). Ignition 8.1 is not supported.
 - A gateway on Linux (x64 or arm64), macOS or Windows (x64), the platforms iglint ships for. On
   any other platform the module loads and the Designer reports that the gateway cannot lint.
 - Perspective is optional. Without it, scripts and other resources are still linted and go to

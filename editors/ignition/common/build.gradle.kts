@@ -1,9 +1,19 @@
 plugins { `java-library` }
 
 val ignitionTarget = rootProject.findProperty("ignitionTarget")?.toString() ?: "8.3"
-val sdkVersion = if (ignitionTarget == "8.1") "8.1.44" else libs.versions.ignition.sdk.get()
+val sdkVersion =
+    when (ignitionTarget) {
+      "8.1" -> "8.1.44"
+      "2027" -> libs.versions.ignition.sdk2027.get()
+      else -> libs.versions.ignition.sdk.get()
+    }
 
-java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }
+// Ignition 2027 runs on Java 25 and its SDK jars are Java 25 class files.
+java {
+  toolchain {
+    languageVersion.set(JavaLanguageVersion.of(if (ignitionTarget == "2027") 25 else 17))
+  }
+}
 
 sourceSets.main { java.srcDir(if (ignitionTarget == "8.1") "src/v81/java" else "src/v83/java") }
 
@@ -43,6 +53,7 @@ dependencies {
 
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
+  testRuntimeOnly(libs.junit.platform.launcher)
   testImplementation(libs.mockito.core)
   testImplementation(libs.mockito.junit.jupiter)
   // compileOnly deps don't reach the test classpath

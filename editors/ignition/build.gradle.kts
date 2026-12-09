@@ -4,7 +4,8 @@ plugins {
   id("com.diffplug.spotless") version "6.25.0"
 }
 
-// Determine which Ignition target to build for (8.1 or 8.3, defaults to 8.3)
+// The Ignition line to build for: 8.3 (the default) or 2027. A 2027 gateway faults modules built
+// for 8.x, so each line gets its own modl. 8.1 is a seam that does not compile.
 val ignitionTarget = rootProject.findProperty("ignitionTarget")?.toString() ?: "8.3"
 
 // The module id. A build for another publisher passes -PmoduleId=<id> or sets moduleId in
@@ -40,6 +41,8 @@ allprojects {
 
 subprojects {
   apply(plugin = "jacoco")
+  // 0.8.14 is the first JaCoCo that reads Java 25 class files (the 2027 target).
+  extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.14" }
 
   // Sources hold non-ASCII text (google-java-format turns \u escapes into the characters).
   tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
@@ -118,7 +121,12 @@ ignitionModule {
   license.set("../../LICENSE-MIT")
   moduleDescription.set(
       "Lints Ignition projects with iglint on the gateway and shows the findings where you work in the Designer: a Problems panel, marks in script editors and the Project Browser, go-to and auto-fix.")
-  requiredIgnitionVersion.set(if (ignitionTarget == "8.1") "8.1.44" else "8.3.8")
+  requiredIgnitionVersion.set(
+      when (ignitionTarget) {
+        "8.1" -> "8.1.44"
+        "2027" -> "2027.2.0"
+        else -> "8.3.3"
+      })
 
   freeModule.set(true)
 

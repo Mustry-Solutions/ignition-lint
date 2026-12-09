@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a separate module for Ignition 2027 (`Ignition-Lint-2027-<version>.modl`).
+
 ### Changed
+
+- Lowered the required Ignition version to 8.3.3.
 
 - Changed the module id to `org.ignitionlint.IgnitionLint`; uninstall the 0.1.0-beta.1 module before installing this one.
 - Changed release builds to bundle the iglint binaries of the same release.

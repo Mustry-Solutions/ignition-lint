@@ -6,9 +6,11 @@ name: Ignition module
 # run CI's Rust jobs. Draft pull requests skip it until marked ready, as in CI.
 #
 # unit: the Gradle build with the JUnit tests, which include running the
-# bundled linter on the LintDemo example project.
+# bundled linter on the LintDemo example project, for the 8.3 and the 2027
+# target.
 # integration: the module signed with a throwaway certificate on a stock
-# Ignition 8.3 gateway in Docker, then the contract tests in tests/ci.
+# gateway in Docker, then the contract tests in tests/ci. Lanes: 8.3.3 (the
+# oldest supported release), the newest 8.3 and Ignition 2027.
 
 on:
   push:
@@ -36,8 +38,12 @@ defaults:
 
 jobs:
   unit:
-    name: build and unit tests
+    name: build and unit tests (${{ matrix.target }})
     if: github.event.pull_request.draft != true
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["8.3", "2027"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,10 +51,13 @@ jobs:
         with:
           # The module version comes from `git describe --tags`.
           fetch-depth: 0
+      # Gradle runs on 17 (the last listed); the 2027 target compiles with the 25 toolchain.
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: "17"
+          java-version: |
+            25
+            17
           cache: gradle
           cache-dependency-path: |
             editors/ignition/**/*.gradle.kts
@@ -58,36 +67,64 @@ jobs:
         # from hosted runners.
         run: |
           for attempt in 1 2 3; do
-            ./gradlew build -PsignModule=false --no-daemon --stacktrace && exit 0
+            ./gradlew build -PsignModule=false -PignitionTarget="${{ matrix.target }}" \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
+              --no-daemon --stacktrace && exit 0
             echo "Build attempt $attempt failed; retrying in 30 s"; sleep 30
           done
           exit 1
       - name: Check formatting
+        if: matrix.target == '8.3'
         run: ./gradlew spotlessCheck --no-daemon
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: ignition-module-test-reports
+          name: ignition-module-test-reports-${{ matrix.target }}
           path: editors/ignition/*/build/reports/tests/
           retention-days: 7
 
   integration:
-    name: integration (Ignition 8.3)
+    name: integration (Ignition ${{ matrix.image }})
     if: github.event.pull_request.draft != true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Before 8.3.8 ACCEPT_MODULE_CERTS and ACCEPT_MODULE_LICENSES match
+          # lowercase module ids only, so the 8.3.3 lane builds a lowercase id.
+          - image: 8.3.3
+            target: "8.3"
+            module_id: org.ignitionlint.ignitionlint
+          - image: 8.3.10
+            target: "8.3"
+            module_id: org.ignitionlint.IgnitionLint
+          - image: 2027.2.0-beta3
+            target: "2027"
+            module_id: org.ignitionlint.IgnitionLint
+            # Advisory until the bundled linter knows the settings Ignition 2027
+            # writes on every gateway (#16): until then its closed-world fixes
+            # report unsafe there.
+            advisory: true
+    continue-on-error: ${{ matrix.advisory == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      MODULE_ID: org.ignitionlint.IgnitionLint
+      IGNITION_IMAGE_TAG: ${{ matrix.image }}
+      TARGET: ${{ matrix.target }}
+      MODULE_ID: ${{ matrix.module_id }}
       GATEWAY_URL: http://localhost:8088
       COMPOSE: docker compose -f docker/docker-compose.yaml -f docker/docker-compose.ci-83.yaml
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      # Gradle runs on 17 (the last listed); the 2027 target compiles with the 25 toolchain.
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: "17"
+          java-version: |
+            25
+            17
           cache: gradle
           cache-dependency-path: |
             editors/ignition/**/*.gradle.kts
@@ -106,6 +143,8 @@ jobs:
           for attempt in 1 2 3; do
             ./gradlew build -x test \
               -PmoduleId="$MODULE_ID" \
+              -PignitionTarget="$TARGET" \
+              -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64 \
               -PsignModule=true \
               -Pignition.signing.keystoreFile="$RUNNER_TEMP/ci-keystore.p12" \
               -Pignition.signing.keystorePassword=changeit \
@@ -155,7 +194,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: ignition-module-integration-logs
+          name: ignition-module-integration-logs-${{ matrix.image }}
           path: editors/ignition/ci-artifacts/
           retention-days: 7
       - name: Stop the gateway

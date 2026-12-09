@@ -1,10 +1,15 @@
 # CI overlay for the 8.3 integration lane. Used as:
 #   docker compose -f docker-compose.yaml -f docker-compose.ci-83.yaml up -d --wait
 #
-# Stock IA image. The workflow signs the
-# modl with a throwaway self-signed cert and ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust it
-# at first boot. Mixed-case module ids are matched only from 8.3.8; the lane runs the base
-# compose's 8.3.9 pin.
+# Stock IA image, IGNITION_IMAGE_TAG (the workflow's lane: 8.3.3, the newest 8.3 or 2027) or the
+# base compose's 8.3.9. The workflow signs the modl with a throwaway self-signed cert and
+# ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust it at first boot. Before 8.3.8 those match
+# lowercase module ids only, so the 8.3.3 lane builds the module with a lowercase id.
+#
+# The seed backup is stamped 8.3.3 so that every lane can restore it (a gateway refuses a backup
+# from a newer version), and it holds no ignition.conf: one from a newer release uses Java
+# Service Wrapper syntax the 8.3.3 wrapper ignores, and the gateway then stops on a wrapper
+# license error. Edit it as an 8.3.3 backup.
 #
 # The gateway restores backups/gateway.gwbk on first boot. The backup holds the admin user
 # (admin / password), the "Ignition Lint CI" security level in the gateway's read permissions and
@@ -18,6 +23,7 @@
 # the gateway fails with AccessDeniedException).
 services:
   gateway:
+    image: inductiveautomation/ignition:${IGNITION_IMAGE_TAG:-8.3.9}
     environment: !override
       IGNITION_EDITION: "standard"
       DISABLE_QUICKSTART: "true"
