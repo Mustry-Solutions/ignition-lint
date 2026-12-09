@@ -3,8 +3,13 @@ name: Release
 # Builds everything on a version tag (v0.1.0) and attaches the archives,
 # their checksums, the VS Code extension and the Ignition module to a draft
 # GitHub release, which
-# is published by hand after checking. The VS Code
-# Marketplace is not published from here.
+# is published by hand after checking. A tag also publishes the VS Code
+# extension to the Marketplace with trusted publishing (a policy of the
+# mustry-solutions publisher for release.yml in the vscode-marketplace
+# environment), and the wheels to PyPI (below).
+#
+# A run started by hand builds without publishing, unless its inputs ask for
+# the Marketplace or PyPI: that publishes the build of the chosen branch.
 #
 # Publishing to PyPI is off until it is configured. To enable it, create a
 # pending trusted publisher on PyPI for the project `ignition-lint` (owner
@@ -18,6 +23,15 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      publish_vscode:
+        description: Publish the VS Code extension to the Marketplace
+        type: boolean
+        default: false
+      publish_pypi:
+        description: Publish the wheels and the sdist to PyPI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -359,7 +373,10 @@ jobs:
   pypi:
     name: publish to PyPI
     # Skipped (not failed) until PyPI is configured; see the top of this file.
-    if: startsWith(github.ref, 'refs/tags/') && vars.PYPI_PUBLISH == 'true'
+    if: >-
+      !cancelled() && needs.wheels.result == 'success' && needs.sdist.result == 'success'
+      && ((startsWith(github.ref, 'refs/tags/') && vars.PYPI_PUBLISH == 'true'
+      && needs.github-release.result == 'success') || inputs.publish_pypi)
     needs: [wheels, sdist, github-release]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -373,3 +390,26 @@ jobs:
           path: dist
           merge-multiple: true
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  marketplace:
+    name: publish to the VS Code Marketplace
+    if: >-
+      !cancelled() && needs.vscode.result == 'success'
+      && ((startsWith(github.ref, 'refs/tags/') && needs.github-release.result == 'success')
+      || inputs.publish_vscode)
+    needs: [vscode, github-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vscode-marketplace
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          name: vscode
+          path: dist
+      - name: Publish with trusted publishing
+        run: npx --yes @vscode/vsce@latest publish --oidc --packagePath dist/ignition-lint-vscode.vsix
