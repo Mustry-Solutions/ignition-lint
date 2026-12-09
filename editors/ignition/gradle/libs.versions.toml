@@ -15,7 +15,7 @@ mockito = "5.20.0"
 # The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
 # against gateway/linter/<name>-<version>.sha256, where <name> is `iglint` for releases up to 0.1.0
 # (published under the linter's former name) and `ignition-lint` after.
-linter = "0.1.0"
+linter = "0.2.0"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
