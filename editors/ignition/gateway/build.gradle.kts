@@ -22,13 +22,14 @@ sourceSets.main { java.srcDir(if (ignitionTarget == "8.1") "src/v81/java" else "
 // The linter's release archive for every gateway platform. The gateway jar carries them as they
 // are and unpacks the one for its own platform at startup (LinterInstaller); the Designer jar
 // carries none.
-val linterVersion = libs.versions.iglint.get()
+val linterVersion = libs.versions.linter.get()
+val linterName = rootProject.extra["linterName"].toString()
 val linterArchives =
     listOf(
-        "iglint-linux-x64.tar.gz",
-        "iglint-linux-arm64.tar.gz",
-        "iglint-macos.tar.gz",
-        "iglint-windows-x64.zip",
+        "$linterName-linux-x64.tar.gz",
+        "$linterName-linux-arm64.tar.gz",
+        "$linterName-macos.tar.gz",
+        "$linterName-windows-x64.zip",
     )
 val linterReleaseUrl =
     "https://github.com/Mustry-Solutions/ignition-lint/releases/download/v$linterVersion"
@@ -63,10 +64,11 @@ dependencies {
 }
 
 val linterChecksums =
-    linterArchiveDir?.resolve("SHA256SUMS") ?: file("linter/iglint-$linterVersion.sha256")
+    linterArchiveDir?.resolve("SHA256SUMS") ?: file("linter/$linterName-$linterVersion.sha256")
 val linterResources = layout.buildDirectory.dir("generated-resources/linter")
 // Downloads are kept per version in the Gradle user home, so clean builds do not fetch again.
-val linterDownloads = gradle.gradleUserHomeDir.resolve("caches/ignition-lint/iglint/$linterVersion")
+val linterDownloads =
+    gradle.gradleUserHomeDir.resolve("caches/ignition-lint/$linterName/$linterVersion")
 
 fun sha256(file: File): String =
     MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") {

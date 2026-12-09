@@ -11,7 +11,7 @@ Jython or to the script manager (`org/python/...`, `ScriptManager`,
 `runScript`), Perspective's `PerspectiveRunScriptFunction` (its
 subclass), Vision's `ComponentRunScriptExpression` (`objectScript`, Vision
 clients only) and `ColumnRearrangeFunction` (converts a Python list); see
-docs/internal/fix-safety.md, "Expressions and resources iglint does not
+docs/internal/fix-safety.md, "Expressions and resources ignition-lint does not
 read".
 
 Usage: code_functions.py <lib/core dir> <modules dir>

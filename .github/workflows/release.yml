@@ -7,8 +7,8 @@ name: Release
 # Marketplace is not published from here.
 #
 # Publishing to PyPI is off until it is configured. To enable it, create a
-# pending trusted publisher on PyPI for the project `iglint` (owner
-# Mustry-Solutions, repository iglint, workflow release.yml, environment
+# pending trusted publisher on PyPI for the project `ignition-lint` (owner
+# Mustry-Solutions, repository ignition-lint, workflow release.yml, environment
 # pypi), then set the repository variable PYPI_PUBLISH to `true`. Later tags
 # then publish to PyPI; for a tag that is already released, re-run its
 # release workflow (the github-release job leaves the existing release as it
@@ -50,20 +50,20 @@ jobs:
       - name: Install musl tools
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --release --locked -p iglint --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p ignition-lint --target ${{ matrix.target }}
       - name: Check the binary
         if: "!(matrix.os == 'macos-latest' && matrix.target == 'x86_64-apple-darwin')"
         shell: bash
-        run: target/${{ matrix.target }}/release/iglint --version
+        run: target/${{ matrix.target }}/release/ignition-lint --version
       - uses: actions/upload-artifact@v6
         with:
           name: bin-${{ matrix.platform }}
-          path: target/${{ matrix.target }}/release/iglint${{ contains(matrix.target, 'windows') && '.exe' || '' }}
+          path: target/${{ matrix.target }}/release/ignition-lint${{ contains(matrix.target, 'windows') && '.exe' || '' }}
           retention-days: 7
 
   # One archive per operating system (Linux has two, x86_64 and ARM), and
   # one checksum file for all of them. The names carry no version, so
-  # `releases/latest/download/iglint-linux-x64.tar.gz` always works.
+  # `releases/latest/download/ignition-lint-linux-x64.tar.gz` always works.
   archives:
     name: archives
     needs: binaries
@@ -79,26 +79,26 @@ jobs:
       - name: Package
         run: |
           mkdir dist
-          lipo -create -output bin/iglint-macos bin/bin-darwin-x64/iglint bin/bin-darwin-arm64/iglint
-          lipo -info bin/iglint-macos
+          lipo -create -output bin/ignition-lint-macos bin/bin-darwin-x64/ignition-lint bin/bin-darwin-arm64/ignition-lint
+          lipo -info bin/ignition-lint-macos
           package() { # name, binary, format
             mkdir "dist/$1"
             cp LICENSE-MIT LICENSE-APACHE NOTICE README.md "dist/$1/"
             if [ "$3" = zip ]; then
-              cp "$2" "dist/$1/iglint.exe"
+              cp "$2" "dist/$1/ignition-lint.exe"
               (cd dist && zip -qr "$1.zip" "$1")
             else
-              cp "$2" "dist/$1/iglint"
-              chmod +x "dist/$1/iglint"
+              cp "$2" "dist/$1/ignition-lint"
+              chmod +x "dist/$1/ignition-lint"
               tar -C dist -czf "dist/$1.tar.gz" "$1"
             fi
             rm -r "dist/$1"
           }
-          package iglint-linux-x64 bin/bin-linux-x64/iglint tar
-          package iglint-linux-arm64 bin/bin-linux-arm64/iglint tar
-          package iglint-macos bin/iglint-macos tar
-          package iglint-windows-x64 bin/bin-win32-x64/iglint.exe zip
-          (cd dist && shasum -a 256 iglint-* > SHA256SUMS && cat SHA256SUMS)
+          package ignition-lint-linux-x64 bin/bin-linux-x64/ignition-lint tar
+          package ignition-lint-linux-arm64 bin/bin-linux-arm64/ignition-lint tar
+          package ignition-lint-macos bin/ignition-lint-macos tar
+          package ignition-lint-windows-x64 bin/bin-win32-x64/ignition-lint.exe zip
+          (cd dist && shasum -a 256 ignition-lint-* > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v6
         with:
           name: archives
@@ -124,11 +124,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Commit for `iglint --version`
+      - name: Commit for `ignition-lint --version`
         shell: bash
         run: |
-          echo "IGLINT_COMMIT_HASH=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "IGLINT_COMMIT_DATE=$(git log -1 --format=%cs HEAD)" >> "$GITHUB_ENV"
+          echo "IGNITION_LINT_COMMIT_HASH=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "IGNITION_LINT_COMMIT_DATE=$(git log -1 --format=%cs HEAD)" >> "$GITHUB_ENV"
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
@@ -181,7 +181,7 @@ jobs:
       - name: Package one VSIX with the binary for every platform
         run: |
           {
-            echo "iglint is licensed under either of the MIT License or the Apache License 2.0, at your option."
+            echo "ignition-lint is licensed under either of the MIT License or the Apache License 2.0, at your option."
             echo
             cat ../../LICENSE-MIT
             echo
@@ -194,11 +194,11 @@ jobs:
             chmod +x "bundled/$platform"/*
           done
           mkdir -p ../../dist
-          npx --yes @vscode/vsce@3 package -o ../../dist/iglint-vscode.vsix
+          npx --yes @vscode/vsce@3 package -o ../../dist/ignition-lint-vscode.vsix
       - uses: actions/upload-artifact@v6
         with:
           name: vscode
-          path: dist/iglint-vscode.vsix
+          path: dist/ignition-lint-vscode.vsix
           retention-days: 7
 
   # The Ignition module (editors/ignition), bundling the archives built
@@ -353,7 +353,7 @@ jobs:
             exit 0
           fi
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --draft --verify-tag --title "iglint ${GITHUB_REF_NAME#v}" \
+            --draft --verify-tag --title "ignition-lint ${GITHUB_REF_NAME#v}" \
             --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md)."
 
   pypi:

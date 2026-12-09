@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Differential fuzzing against Jython: generates cases with the fuzz_gen
 # example (mutated snippets of SOURCE_DIR plus random programs), records
-# Jython's output and compares it with iglint's.
+# Jython's output and compares it with ignition-lint's.
 #
 # usage: oracle/fuzz.sh SEED COUNT SOURCE_DIR [WORK_DIR]
 #
@@ -17,10 +17,10 @@ chmod 755 "$work"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
 
-cargo run -q --release -p iglint_python --example fuzz_gen -- \
+cargo run -q --release -p ignition_lint_python --example fuzz_gen -- \
   "$seed" "$count" "$sources" "$work/fuzz.cases"
 chmod 644 "$work/fuzz.cases"
 echo fuzz.cases > "$work/list.txt"
 "$here/run-oracle.sh" "$work" "$work/list.txt" "$work/fuzz.expected"
-IGLINT_FUZZ_CASES="$work/fuzz.cases" IGLINT_FUZZ_EXPECTED="$work/fuzz.expected" \
-  cargo test -q -p iglint_python --test oracle fuzz_cases_match_jython -- --ignored --nocapture
+IGNITION_LINT_FUZZ_CASES="$work/fuzz.cases" IGNITION_LINT_FUZZ_EXPECTED="$work/fuzz.expected" \
+  cargo test -q -p ignition_lint_python --test oracle fuzz_cases_match_jython -- --ignored --nocapture

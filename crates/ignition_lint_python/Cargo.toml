@@ -1,0 +1,26 @@
+[package]
+name = "ignition_lint_python"
+description = "Jython 2.7 lexer, parser and AST that match IA's Jython exactly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ignition_lint_text = { workspace = true }
+
+[[test]]
+name = "oracle"
+path = "tests/oracle.rs"
+
+[[test]]
+name = "robustness"
+path = "tests/robustness.rs"
+
+[[bench]]
+name = "parse"
+harness = false

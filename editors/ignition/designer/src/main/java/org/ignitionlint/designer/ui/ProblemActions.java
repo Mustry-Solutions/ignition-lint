@@ -17,7 +17,7 @@ public interface ProblemActions {
     /** Whether a suppression comment can be added for the finding (script findings). */
     boolean canSuppress(Finding finding);
 
-    /** Adds {@code # iglint: ignore[CODE]} to the finding's line. */
+    /** Adds a suppression comment for the finding's code to its line. */
     void suppress(Finding finding);
 
     /** Shows the rule's documentation. */

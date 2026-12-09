@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records Jython's verdict on str.format cases with literal arguments, for
-# SCR112's format spec check (crates/iglint_linter/src/rules/script/
+# SCR112's format spec check (crates/ignition_lint_linter/src/rules/script/
 # format_string.rs, test `format_specs_match_jython`).
 #
 # usage: oracle/format-spec.sh all OUT          every generated case
@@ -8,20 +8,20 @@
 #        oracle/format-spec.sh nonascii OUT     non-ASCII fill characters
 #
 # The committed replay file
-# crates/iglint_linter/tests/fixtures/format-spec/sample.tsv is
+# crates/ignition_lint_linter/tests/fixtures/format-spec/sample.tsv is
 # `python3 oracle/format_spec_cases.py stratify ALL_RESULTS 10 4000` of the
 # results of `all` (5,414,400 cases, about twenty minutes);
-# crates/iglint_linter/tests/fixtures/format-spec/nonascii.tsv is
+# crates/ignition_lint_linter/tests/fixtures/format-spec/nonascii.tsv is
 # `python3 oracle/format_spec_cases.py stratify NONASCII_RESULTS 10 2000`
 # of the results of `nonascii` (844,800 cases, about three minutes).
 # Needs Docker and the inductiveautomation/ignition image (override with
-# IGLINT_ORACLE_IMAGE).
+# IGNITION_LINT_ORACLE_IMAGE).
 set -euo pipefail
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="${@: -1}"
 work="$(mktemp -d)"
-container="iglint-oracle-$$-format-spec"
+container="ignition-lint-oracle-$$-format-spec"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$work"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fails when tracked files contain markers from private corpora.
 # Markers live outside the repository, one case-insensitive fixed string per
-# line, in $IGLINT_LEAK_MARKERS (default ~/.config/iglint/leak-markers.txt).
+# line, in $IGNITION_LINT_LEAK_MARKERS (default ~/.config/ignition-lint/leak-markers.txt).
 set -euo pipefail
-markers="${IGLINT_LEAK_MARKERS:-$HOME/.config/iglint/leak-markers.txt}"
+markers="${IGNITION_LINT_LEAK_MARKERS:-$HOME/.config/ignition-lint/leak-markers.txt}"
 if [[ ! -s "$markers" ]]; then
   echo "check-no-leak: no marker file at $markers, skipping" >&2
   exit 0

@@ -86,7 +86,7 @@ jobs:
               case "$file" in
                 .github/workflows/ci.yml | .gitattributes | Cargo.toml | Cargo.lock | rust-toolchain.toml)
                   platforms=true; python=true ;;
-                pyproject.toml | crates/iglint/Cargo.toml) python=true ;;
+                pyproject.toml | crates/ignition_lint/Cargo.toml) python=true ;;
               esac
             done < "$files"
             echo "Changed files:"; cat "$files"
@@ -208,7 +208,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --release --locked -p iglint --test stress
+      - run: cargo test --release --locked -p ignition-lint --test stress
 
   msrv:
     name: MSRV
@@ -242,11 +242,11 @@ jobs:
         shell: bash
         env:
           # One marker per line; kept out of the repository on purpose.
-          LEAK_MARKERS: ${{ secrets.IGLINT_LEAK_MARKERS }}
+          LEAK_MARKERS: ${{ secrets.IGNITION_LINT_LEAK_MARKERS || secrets.IGLINT_LEAK_MARKERS }}
         run: |
           if [[ -n "$LEAK_MARKERS" ]]; then
             printf '%s\n' "$LEAK_MARKERS" > "$RUNNER_TEMP/leak-markers.txt"
-            export IGLINT_LEAK_MARKERS="$RUNNER_TEMP/leak-markers.txt"
+            export IGNITION_LINT_LEAK_MARKERS="$RUNNER_TEMP/leak-markers.txt"
           fi
           scripts/check-no-leak.sh
 
@@ -274,7 +274,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo build --locked -p iglint
+      - run: cargo build --locked -p ignition-lint
       - run: xvfb-run -a npm run test:integration
 
   python-package:
@@ -296,4 +296,4 @@ jobs:
         run: |
           uv venv "$RUNNER_TEMP/venv"
           uv pip install --python "$RUNNER_TEMP/venv/bin/python" dist/*.whl
-          "$RUNNER_TEMP/venv/bin/iglint" --version
+          "$RUNNER_TEMP/venv/bin/ignition-lint" --version

@@ -9,7 +9,7 @@
 # introduced by a line "### <name> <expect> <target>" and followed by the
 # body of a function `def g(n):` of the library module `b` (indented by
 # four spaces). <expect> and <target> are for the linter's replay test
-# (`library_routes` in iglint_linter): `value` when the route may reach
+# (`library_routes` in ignition_lint_linter): `value` when the route may reach
 # any name of the module <target> (`m` or `pkg.m`), `literal` when it names
 # one, `plain` when it calls or reads a name of the module, `unknown` when
 # it runs code that is not vetted or reads a file; the oracle ignores them.
@@ -221,7 +221,7 @@ def perspective():
         import sys
         import zipfile
         modl = '/usr/local/bin/ignition/user-lib/modules/Perspective-module.modl'
-        out = '/tmp/iglint-perspective'
+        out = '/tmp/ignition-lint-perspective'
         if not os.path.isdir(out):
             os.makedirs(out)
         z = zipfile.ZipFile(modl)

@@ -1,5 +1,5 @@
 [package]
-name = "iglint_bench_gen"
+name = "ignition_lint_bench_gen"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish = false
 workspace = true
 
 [[bin]]
-name = "iglint-bench-gen"
+name = "ignition-lint-bench-gen"
 path = "src/main.rs"
 
 [dependencies]

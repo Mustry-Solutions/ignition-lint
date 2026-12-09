@@ -55,14 +55,14 @@ export interface Environment {
 }
 
 export function executableName(platform: NodeJS.Platform): string {
-  return platform === "win32" ? "iglint.exe" : "iglint";
+  return platform === "win32" ? "ignition-lint.exe" : "ignition-lint";
 }
 
 /**
- * The `iglint` binary to run: `iglint.path` when set (with
+ * The `ignition-lint` binary to run: `ignitionLint.path` when set (with
  * `${workspaceFolder}` and `~` expanded, relative to the workspace folder),
  * else the binary bundled for this platform and architecture, else the
- * first `iglint` on `PATH`. Returns
+ * first `ignition-lint` on `PATH`. Returns
  * `undefined` when nothing is found.
  */
 export function resolveServerPath(configured: string, env: Environment): string | undefined {

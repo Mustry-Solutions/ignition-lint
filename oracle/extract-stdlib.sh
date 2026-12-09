@@ -5,10 +5,10 @@
 # usage: oracle/extract-stdlib.sh DEST
 #
 # Afterwards run the differential test:
-#   IGLINT_ORACLE_ROOT=DEST/pylib IGLINT_ORACLE_RESULTS=DEST/oracle.txt \
-#     cargo test -p iglint_python --test oracle corpus_matches_jython -- --ignored
+#   IGNITION_LINT_ORACLE_ROOT=DEST/pylib IGNITION_LINT_ORACLE_RESULTS=DEST/oracle.txt \
+#     cargo test -p ignition_lint_python --test oracle corpus_matches_jython -- --ignored
 set -euo pipefail
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
 dest="$(mkdir -p "$1" && cd "$1" && pwd)"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

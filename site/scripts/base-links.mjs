@@ -5,7 +5,7 @@
 export function baseLinks(base) {
 	const prefix = base.replace(/\/$/, '');
 	return {
-		name: 'iglint-base-links',
+		name: 'ignition-lint-base-links',
 		element: {
 			filter: ['a'],
 			visit(node, ctx) {

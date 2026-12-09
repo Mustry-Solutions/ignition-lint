@@ -1,5 +1,5 @@
 ---
-title: How iglint is validated
+title: How ignition-lint is validated
 description: Oracle testing against Ignition's own Jython and expression parser, generated facts from a real gateway, fuzzing, the ign-lint parity suite and independent review.
 ---
 
@@ -19,22 +19,22 @@ The parsers and the compiler checks are tested **differentially** against the re
 | String formatting (`SCR112`) | whether a `str.format` spec or `%` formatting raises for a literal argument | 5,414,400 generated cases, a stratified sample of 4,000 replayed in the tests |
 | Expression parser | parse results of expressions, property references and tag paths | recorded cases and random batches |
 
-Some behaviour that iglint relies on was verified on a running 8.3.3 gateway rather than a parser: which names Ignition injects into each kind of script, the header it wraps around Perspective scripts, and that a gateway event file runs the last binding of its handler name (`SCR307`).
+Some behaviour that ignition-lint relies on was verified on a running 8.3.3 gateway rather than a parser: which names Ignition injects into each kind of script, the header it wraps around Perspective scripts, and that a gateway event file runs the last binding of its handler name (`SCR307`).
 
 ## Facts generated from a real gateway
 
-The `system.*` scripting API (packages, functions, overloads, parameters and scopes), the expression functions and the Perspective component schemas are not hand-written. `stubs-gen/run.sh` starts a throwaway 8.3.3 gateway, introspects it, and regenerates the data in `crates/iglint_stubs`. The result is cross-checked against the community type stubs of [ignition-api](https://github.com/ignition-devs/ignition-api) (`stubs-gen/CROSSCHECK.md`), which surfaced 155 functions visible in the Designer that the community stubs do not list.
+The `system.*` scripting API (packages, functions, overloads, parameters and scopes), the expression functions and the Perspective component schemas are not hand-written. `stubs-gen/run.sh` starts a throwaway 8.3.3 gateway, introspects it, and regenerates the data in `crates/ignition_lint_stubs`. The result is cross-checked against the community type stubs of [ignition-api](https://github.com/ignition-devs/ignition-api) (`stubs-gen/CROSSCHECK.md`), which surfaced 155 functions visible in the Designer that the community stubs do not list.
 
 ## Fuzzing and stress tests
 
 - **Randomised tests** for the JSON and expression parsers: no panics on arbitrary input, exact round trips of generated documents, and edits that always produce the expected tree.
-- **Differential fuzzing** of the Jython parser (`oracle/fuzz.sh`): mutated snippets of the standard library and random programs, parsed by both iglint and Jython.
-- **Stress tests** run in CI on Linux and Windows: generated inputs at and beyond the nesting limits, through the release binary, the ign-lint mode and the language server, and workspaces full of unusual Unicode, to make sure no input makes iglint crash.
+- **Differential fuzzing** of the Jython parser (`oracle/fuzz.sh`): mutated snippets of the standard library and random programs, parsed by both ignition-lint and Jython.
+- **Stress tests** run in CI on Linux and Windows: generated inputs at and beyond the nesting limits, through the release binary, the ign-lint mode and the language server, and workspaces full of unusual Unicode, to make sure no input makes ignition-lint crash.
 - **Cache correctness**: every one-file change of the fixture workspace is checked against an uncached run.
 
 ## The ign-lint parity suite
 
-`crates/iglint/tests/ign_lint_parity.rs` compares `iglint ign-lint` with output recorded from real ign-lint 0.6.4, for every fixture view and every configuration variant. Every accepted difference is an entry with its reason in a differences file, and an entry that no longer matches fails the test. The differences are documented in [Differences from ign-lint](/reference/ign-lint-differences/).
+`crates/ignition_lint/tests/ign_lint_parity.rs` compares `ignition-lint ign-lint` with output recorded from real ign-lint 0.6.4, for every fixture view and every configuration variant. Every accepted difference is an entry with its reason in a differences file, and an entry that no longer matches fails the test. The differences are documented in [Differences from ign-lint](/reference/ign-lint-differences/).
 
 On larger inputs, `bench/parity.py` runs both linters with the same flags and classifies every finding as identical, expected (a documented difference) or unexplained:
 

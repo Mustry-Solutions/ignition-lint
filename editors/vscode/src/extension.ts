@@ -10,7 +10,10 @@ import {
 
 import { Settings, needsRestart, readSettings, resolveServerPath, serverSettings } from "./config";
 
-const SECTION = "iglint";
+const SECTION = "ignitionLint";
+// Settings of the extension's former name (`iglint.*`), read when the
+// `ignitionLint.*` setting is not set.
+const LEGACY_SECTION = "iglint";
 
 /** Files the server lints: Perspective and gateway resources, scripts. */
 const DOCUMENTS: DocumentSelector = [
@@ -36,7 +39,14 @@ let settings: Settings;
 
 function currentSettings(): Settings {
   const config = vscode.workspace.getConfiguration(SECTION);
-  return readSettings((key) => config.get(key));
+  const legacy = vscode.workspace.getConfiguration(LEGACY_SECTION);
+  return readSettings((key) => {
+    const set = config.inspect(key);
+    const explicit = [set?.globalValue, set?.workspaceValue, set?.workspaceFolderValue].some(
+      (value) => value !== undefined,
+    );
+    return explicit ? config.get(key) : (legacy.get(key) ?? config.get(key));
+  });
 }
 
 function isFile(file: string): boolean {
@@ -60,11 +70,11 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   });
   if (command === undefined) {
     const choice = await vscode.window.showErrorMessage(
-      "iglint: no `iglint` binary found. Install it on PATH or set `iglint.path`.",
+      "ignition-lint: no `ignition-lint` binary found. Install it on PATH or set `ignitionLint.path`.",
       "Open Settings",
     );
     if (choice === "Open Settings") {
-      await vscode.commands.executeCommand("workbench.action.openSettings", "iglint.path");
+      await vscode.commands.executeCommand("workbench.action.openSettings", "ignitionLint.path");
     }
     return;
   }
@@ -72,7 +82,7 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
     command,
     args: ["server", ...settings.args],
     // Executables use stdio by default. An explicit transport adds a
-    // `--stdio` argument, which `iglint server` does not accept.
+    // `--stdio` argument, which `ignition-lint server` does not accept.
   };
   const clientOptions: LanguageClientOptions = {
     documentSelector: DOCUMENTS,
@@ -82,16 +92,16 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
     synchronize: {
       // The server also registers watchers itself; these cover clients
       // without dynamic registration.
-      fileEvents: vscode.workspace.createFileSystemWatcher("**/{iglint.toml,.iglint.toml,pyproject.toml,rule_config.json}"),
+      fileEvents: vscode.workspace.createFileSystemWatcher("**/{ignition-lint.toml,.ignition-lint.toml,iglint.toml,.iglint.toml,pyproject.toml,rule_config.json}"),
     },
   };
-  client = new LanguageClient("iglint", "iglint", serverOptions, clientOptions);
+  client = new LanguageClient("ignitionLint", "ignition-lint", serverOptions, clientOptions);
   output.appendLine(`Starting ${command} server`);
   try {
     await client.start();
   } catch (error) {
-    output.appendLine(`iglint server failed to start: ${error}`);
-    void vscode.window.showErrorMessage(`iglint: the server failed to start (${command}). See the output for details.`);
+    output.appendLine(`ignition-lint server failed to start: ${error}`);
+    void vscode.window.showErrorMessage(`ignition-lint: the server failed to start (${command}). See the output for details.`);
   }
 }
 
@@ -115,25 +125,25 @@ async function fixAll(): Promise<void> {
   }
   const uri = editor.document.uri.toString();
   const applied = await client.sendRequest("workspace/executeCommand", {
-    command: "iglint.applyFixAll",
+    command: "ignitionLint.applyFixAll",
     arguments: [uri],
   });
   if (applied !== true) {
-    void vscode.window.showInformationMessage("iglint: nothing to fix.");
+    void vscode.window.showInformationMessage("ignition-lint: nothing to fix.");
   }
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  output = vscode.window.createOutputChannel("iglint");
-  traceOutput = vscode.window.createOutputChannel("iglint Trace");
+  output = vscode.window.createOutputChannel("ignition-lint");
+  traceOutput = vscode.window.createOutputChannel("ignition-lint Trace");
   context.subscriptions.push(
     output,
     traceOutput,
-    vscode.commands.registerCommand("iglint.restartServer", () => restart(context)),
-    vscode.commands.registerCommand("iglint.fixAll", fixAll),
-    vscode.commands.registerCommand("iglint.showOutput", () => output.show(true)),
+    vscode.commands.registerCommand("ignitionLint.restartServer", () => restart(context)),
+    vscode.commands.registerCommand("ignitionLint.fixAll", fixAll),
+    vscode.commands.registerCommand("ignitionLint.showOutput", () => output.show(true)),
     vscode.workspace.onDidChangeConfiguration(async (event) => {
-      if (!event.affectsConfiguration(SECTION)) {
+      if (!event.affectsConfiguration(SECTION) && !event.affectsConfiguration(LEGACY_SECTION)) {
         return;
       }
       const next = currentSettings();
@@ -142,7 +152,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       } else if (client !== undefined) {
         settings = next;
         await client.sendNotification("workspace/didChangeConfiguration", {
-          settings: { iglint: serverSettings(next) },
+          settings: { ignitionLint: serverSettings(next) },
         });
       }
     }),

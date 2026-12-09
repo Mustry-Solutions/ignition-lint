@@ -1,0 +1,21 @@
+[package]
+name = "ignition_lint_config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ignition_lint_linter.workspace = true
+ignition_lint_text.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+ignition_lint_linter = { workspace = true, features = ["testing"] }
+tempfile.workspace = true

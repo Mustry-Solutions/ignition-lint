@@ -1,5 +1,5 @@
 ---
-title: iglint
+title: ignition-lint
 description: A fast, precise linter for Inductive Automation Ignition 8.3 projects, written in Rust.
 template: splash
 editUrl: false
@@ -35,15 +35,15 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 		that are stored as JSON strings in a `view.json`.
 	</Card>
 	<Card title="Fixes you can trust" icon="setting">
-		A fix is applied by `--fix` only when iglint can show that it does not change what the project
+		A fix is applied by `--fix` only when ignition-lint can show that it does not change what the project
 		does. Everything else is offered as an unsafe fix, with the reason.
 	</Card>
 	<Card title="Fast" icon="rocket">
-		One parse per file, in parallel, with a result cache. On the synthetic benchmark corpora iglint
+		One parse per file, in parallel, with a result cache. On the synthetic benchmark corpora ignition-lint
 		does the same work as ign-lint 7x to 53x faster on a 16-CPU machine, and 3x to 12x on one CPU.
 	</Card>
 	<Card title="Drop-in for ign-lint" icon="random">
-		Every ign-lint rule has an equivalent. `iglint ign-lint` accepts ign-lint's command line and
-		`iglint migrate` converts its configuration.
+		Every ign-lint rule has an equivalent. `ignition-lint ign-lint` accepts ign-lint's command line and
+		`ignition-lint migrate` converts its configuration.
 	</Card>
 </CardGrid>

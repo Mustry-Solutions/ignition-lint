@@ -1,6 +1,6 @@
 /target
 /target-*
-.iglint_cache/
+.ignition_lint_cache/
 /bench/results/
 /bench/private/
 *.private.*

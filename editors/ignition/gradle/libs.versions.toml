@@ -13,8 +13,9 @@ junit = "5.13.4"
 # 5.20 is the first Mockito whose Byte Buddy supports Java 25 (the 2027 target).
 mockito = "5.20.0"
 # The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
-# against gateway/linter/iglint-<version>.sha256.
-iglint = "0.1.0"
+# against gateway/linter/<name>-<version>.sha256, where <name> is `iglint` for releases up to 0.1.0
+# (published under the linter's former name) and `ignition-lint` after.
+linter = "0.1.0"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

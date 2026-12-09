@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Differential test of iglint_python_semantic's name resolution against
+# Differential test of ignition_lint_python_semantic's name resolution against
 # Jython's own compiler (jython_scope_oracle.py, run inside the Ignition
 # image): which frame accessor every name read, store and delete compiles
 # to, with private-name mangling, and every attribute name. Inputs are the
@@ -7,27 +7,27 @@
 # project data is used.
 #
 #   oracle/scope/run.sh record [SEED] [COUNT] [PER_FEATURE]
-#       Records crates/iglint_python_semantic/tests/oracle/scope.cases and
+#       Records crates/ignition_lint_python_semantic/tests/oracle/scope.cases and
 #       scope.expected: hand.cases plus a stratified sample (up to
 #       PER_FEATURE cases per feature tag, default 60) of COUNT generated
 #       programs (default seed 1, 20000). The test
-#       `cargo test -p iglint_python_semantic --test scope_oracle` replays
+#       `cargo test -p ignition_lint_python_semantic --test scope_oracle` replays
 #       them without Docker.
 #   oracle/scope/run.sh random [SEED] [COUNT]
 #       Fresh run of COUNT generated programs (default 20000) plus
 #       hand.cases, then the ignored test
 #       `name_access_matches_jython_random_run` on all of them.
 #
-# Environment: IGLINT_ORACLE_IMAGE (default inductiveautomation/ignition:8.3.3).
+# Environment: IGNITION_LINT_ORACLE_IMAGE (default inductiveautomation/ignition:8.3.3).
 # Requires docker, python3 and cargo.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
-recorded="$root/crates/iglint_python_semantic/tests/oracle"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+recorded="$root/crates/ignition_lint_python_semantic/tests/oracle"
 work="$(mktemp -d)"
-container="iglint-oracle-$$-scope"
+container="ignition-lint-oracle-$$-scope"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -72,8 +72,8 @@ case "${1:-}" in
     cat "$here/hand.cases" >> "$work/all.cases"
     oracle all.cases all.expected
     echo "seed $seed: $(grep -c '^### ' "$work/all.cases") cases"
-    IGLINT_SCOPE_CASES="$work/all.cases" IGLINT_SCOPE_EXPECTED="$work/all.expected" \
-      cargo test --manifest-path "$root/Cargo.toml" -q -p iglint_python_semantic \
+    IGNITION_LINT_SCOPE_CASES="$work/all.cases" IGNITION_LINT_SCOPE_EXPECTED="$work/all.expected" \
+      cargo test --manifest-path "$root/Cargo.toml" -q -p ignition_lint_python_semantic \
       --test scope_oracle -- --ignored name_access_matches_jython_random_run --nocapture
     ;;
   *)

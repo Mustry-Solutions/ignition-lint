@@ -3,11 +3,11 @@ title: Getting started
 description: A 5-minute tutorial on a small example project. First run, reading the output, safe and unsafe fixes, selecting rules and adopting a baseline.
 ---
 
-This tutorial runs iglint on a small, made-up Perspective project with a dozen deliberate mistakes. Every output below was captured from the real binary (iglint 0.1.0); `site/scripts/run-example.sh` in the repository replays the whole tutorial.
+This tutorial runs ignition-lint on a small, made-up Perspective project with a dozen deliberate mistakes. Every output below was captured from the real binary (ignition-lint 0.1.0); `site/scripts/run-example.sh` in the repository replays the whole tutorial.
 
 ## The example project
 
-The project lives in the iglint repository under [`site/examples/quickstart`](https://github.com/Mustry-Solutions/iglint/tree/main/site/examples/quickstart). It is laid out the way an Ignition 8.3 gateway stores projects on disk:
+The project lives in the ignition-lint repository under [`site/examples/quickstart`](https://github.com/Mustry-Solutions/ignition-lint/tree/main/site/examples/quickstart). It is laid out the way an Ignition 8.3 gateway stores projects on disk:
 
 ```text
 projects/demo-hmi/
@@ -21,24 +21,24 @@ projects/demo-hmi/
     └── timer/refresh-pumps/handleTimerEvent.py   a gateway timer script
 ```
 
-Copy it to a directory of its own, outside the iglint checkout, and make it a Git repository, as your project would be:
+Copy it to a directory of its own, outside the ignition-lint checkout, and make it a Git repository, as your project would be:
 
 ```sh
-cp -R iglint/site/examples/quickstart ~/demo-ignition
+cp -R ignition-lint/site/examples/quickstart ~/demo-ignition
 cd ~/demo-ignition
 git init -q && git add -A && git commit -qm "example project"
 ```
 
 :::note[Why outside the checkout?]
-iglint analyses the whole **workspace** around the files you lint: every project and gateway configuration below the workspace root (the directory of the configuration file, the directory that holds `projects/`, or the top of the Git work tree). Inside the iglint repository, the root would be the repository itself, whose test fixtures contain other projects.
+ignition-lint analyses the whole **workspace** around the files you lint: every project and gateway configuration below the workspace root (the directory of the configuration file, the directory that holds `projects/`, or the top of the Git work tree). Inside the ignition-lint repository, the root would be the repository itself, whose test fixtures contain other projects.
 :::
 
 ## First run
 
-Run iglint in the directory that holds `projects/`. Without arguments, `iglint` is the same as `iglint check .`:
+Run ignition-lint in the directory that holds `projects/`. Without arguments, `ignition-lint` is the same as `ignition-lint check .`:
 
 ```sh
-iglint
+ignition-lint
 ```
 
 ```text
@@ -151,18 +151,18 @@ projects/.../Line/Overview/view.json:34:57: BIND005 [error] `view.custom.aera`: 
    = note: at root/Title.props.text@binding
 ```
 
-- `view.json:34:57` is the line and column in the file on disk. The expression is a JSON string inside the view, and iglint maps the position back through the JSON escapes, so the caret is under `aera` itself.
-- `BIND005` is the rule code; `iglint rule BIND005` (or the [rule page](/reference/rules/bind005/)) explains it. Every rule also has a name (`unresolved-property-reference`) that you can use instead of the code anywhere.
+- `view.json:34:57` is the line and column in the file on disk. The expression is a JSON string inside the view, and ignition-lint maps the position back through the JSON escapes, so the caret is under `aera` itself.
+- `BIND005` is the rule code; `ignition-lint rule BIND005` (or the [rule page](/reference/rules/bind005/)) explains it. Every rule also has a name (`unresolved-property-reference`) that you can use instead of the code anywhere.
 - `[error]` is the severity: `error`, `warning` or `info`.
 - `note: at root/Title.props.text@binding` is the place in the view, as a component path: the `Title` component under `root`, the binding on its `props.text`.
-- `help: [*] ...` marks a finding with a fix that `--fix` applies. A help line with "(unsafe fix available with `--unsafe-fixes`)" has a fix that iglint could not prove safe, followed by the reason.
+- `help: [*] ...` marks a finding with a fix that `--fix` applies. A help line with "(unsafe fix available with `--unsafe-fixes`)" has a fix that ignition-lint could not prove safe, followed by the reason.
 
 The exit status is `1` because there are findings of severity `warning` or higher. It is `0` when nothing reaches the `--error-on` level (default `warning`), and `2` for usage, configuration or internal errors.
 
 To get an overview instead of the details, count the findings per rule:
 
 ```sh
-iglint check --statistics
+ignition-lint check --statistics
 ```
 
 ```text
@@ -185,7 +185,7 @@ iglint check --statistics
 `--diff` shows what `--fix` would change, without writing anything:
 
 ```sh
-iglint check --diff
+ignition-lint check --diff
 ```
 
 ```diff
@@ -228,7 +228,7 @@ Two things to notice:
 Apply them:
 
 ```sh
-iglint check --fix --output-format concise
+ignition-lint check --fix --output-format concise
 ```
 
 ```text
@@ -250,15 +250,15 @@ Found 6 errors and 4 warnings.
 
 ## Safe and unsafe fixes
 
-The two remaining fixable findings have **unsafe** fixes. A fix is safe only when iglint can show that it cannot change what the project does in Ignition. These two change behaviour on purpose:
+The two remaining fixable findings have **unsafe** fixes. A fix is safe only when ignition-lint can show that it cannot change what the project does in Ignition. These two change behaviour on purpose:
 
-- `status is "fault"` to `status == "fault"`: `==` calls `__eq__`, which can give a different result than the identity test (in this case the intended one, but iglint cannot know that).
+- `status is "fault"` to `status == "fault"`: `==` calls `__eq__`, which can give a different result than the identity test (in this case the intended one, but ignition-lint cannot know that).
 - `except ValueError, TypeError:` to `except (ValueError, TypeError):`: the handler then catches `TypeError` and no longer assigns the exception to a variable named `TypeError`.
 
 Both are almost certainly what the author meant, which is exactly why they are offered, but a reviewer should look at them. Preview them with `--unsafe-fixes`:
 
 ```sh
-iglint check --unsafe-fixes --diff
+ignition-lint check --unsafe-fixes --diff
 ```
 
 ```diff
@@ -284,18 +284,18 @@ iglint check --unsafe-fixes --diff
 Would fix 2 issue(s) in 1 file(s).
 ```
 
-and apply them with `iglint check --fix --unsafe-fixes`. A fix that is safe in one project can be unsafe in another: if any code in the workspace reads frames, evaluates computed strings or reads the files a fix would edit, the fixes that depend on it become unsafe and say where that code is. [What iglint does not catch](/what-iglint-does-not-catch/#safe-and-unsafe-fixes) explains why.
+and apply them with `ignition-lint check --fix --unsafe-fixes`. A fix that is safe in one project can be unsafe in another: if any code in the workspace reads frames, evaluates computed strings or reads the files a fix would edit, the fixes that depend on it become unsafe and say where that code is. [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/#safe-and-unsafe-fixes) explains why.
 
-The rest (the mistyped view, property and query names, the extra argument, the undefined `log`) need a human: iglint reports what is wrong but does not guess the intended name.
+The rest (the mistyped view, property and query names, the extra argument, the undefined `log`) need a human: ignition-lint reports what is wrong but does not guess the intended name.
 
 ## Selecting rules
 
 The default set (88 of the 110 rules) runs without configuration. Rules are selected by code, name, code prefix or category:
 
 ```sh
-iglint check --select BIND,REF          # only these two categories
-iglint check --ignore SCR204            # everything else
-iglint check --extend-select REF011     # the defaults plus an opt-in rule
+ignition-lint check --select BIND,REF          # only these two categories
+ignition-lint check --ignore SCR204            # everything else
+ignition-lint check --extend-select REF011     # the defaults plus an opt-in rule
 ```
 
 Selecting a whole category also turns on its opt-in rules. With `--select BIND,REF`, the `REF011`, `REF012` and `REF013` rules report unused resources:
@@ -318,35 +318,35 @@ Found 4 errors, 1 warning and 4 info.
 To browse the rules from the terminal:
 
 ```sh
-iglint rules                 # every rule, with severity, fix and default
-iglint rules --category REF  # one category
-iglint rule SCR115           # the documentation of one rule
+ignition-lint rules                 # every rule, with severity, fix and default
+ignition-lint rules --category REF  # one category
+ignition-lint rule SCR115           # the documentation of one rule
 ```
 
-Settings you want every time go into an [`iglint.toml`](/guides/configuration/) file.
+Settings you want every time go into an [`ignition-lint.toml`](/guides/configuration/) file.
 
-## Adopting iglint on an existing project
+## Adopting ignition-lint on an existing project
 
-A real project that has never been linted can have hundreds of findings. You do not have to fix them before iglint can protect you: a **baseline** records today's findings, and from then on only new ones fail. Start again from the original example (`git checkout .`) and write one:
+A real project that has never been linted can have hundreds of findings. You do not have to fix them before ignition-lint can protect you: a **baseline** records today's findings, and from then on only new ones fail. Start again from the original example (`git checkout .`) and write one:
 
 ```sh
-iglint baseline
+ignition-lint baseline
 ```
 
 ```text
-Wrote 12 finding(s) to the baseline .iglint-baseline.json.
+Wrote 12 finding(s) to the baseline .ignition-lint-baseline.json.
 ```
 
 ```sh
-iglint check
+ignition-lint check
 ```
 
 ```text
 All checks passed!
-12 finding(s) hidden by the baseline .iglint-baseline.json.
+12 finding(s) hidden by the baseline .ignition-lint-baseline.json.
 ```
 
-Commit `.iglint-baseline.json`. Now add a new function with a typo to `plant/pumps/code.py`:
+Commit `.ignition-lint-baseline.json`. Now add a new function with a typo to `plant/pumps/code.py`:
 
 ```python
 def area_label(area):
@@ -362,26 +362,26 @@ projects/demo-hmi/ignition/script-python/plant/pumps/code.py:23:19: SCR101 [erro
    = note: at plant.pumps
 
 Found 1 error.
-12 finding(s) hidden by the baseline .iglint-baseline.json.
+12 finding(s) hidden by the baseline .ignition-lint-baseline.json.
 ```
 
 The new finding fails the run, the old ones stay hidden. Entries are matched by rule, file and a fingerprint that survives moving code around, so editing other parts of the file does not bring old findings back. When you fix old findings (here, `log.warn` becomes `logger.warn`, and the new typo is fixed too), drop their entries:
 
 ```sh
-iglint check --prune-baseline
+ignition-lint check --prune-baseline
 ```
 
 ```text
-Removed 1 fixed finding(s) from the baseline .iglint-baseline.json.
+Removed 1 fixed finding(s) from the baseline .ignition-lint-baseline.json.
 All checks passed!
-11 finding(s) hidden by the baseline .iglint-baseline.json.
+11 finding(s) hidden by the baseline .ignition-lint-baseline.json.
 ```
 
 More in the [baseline guide](/guides/baseline/).
 
 ## Next steps
 
-- [Configuration](/guides/configuration/): rule selection, severities, rule options and per-path overrides in `iglint.toml`.
+- [Configuration](/guides/configuration/): rule selection, severities, rule options and per-path overrides in `ignition-lint.toml`.
 - [CI integration](/guides/ci/): annotations on pull requests, SARIF, GitLab and Azure DevOps.
 - [Editors](/guides/editors/): findings while you type in VS Code or any LSP editor.
-- [What iglint catches](/checks/) and, just as important, [what it does not catch](/what-iglint-does-not-catch/).
+- [What ignition-lint catches](/checks/) and, just as important, [what it does not catch](/what-ignition-lint-does-not-catch/).

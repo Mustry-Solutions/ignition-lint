@@ -1,6 +1,6 @@
 {
   "title": "Demo HMI",
-  "description": "Synthetic example project for the iglint documentation",
+  "description": "Synthetic example project for the ignition-lint documentation",
   "enabled": true,
   "inheritable": false
 }

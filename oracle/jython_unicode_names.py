@@ -1,13 +1,13 @@
 # Runs inside IA's Jython 2.7 (see generate-unicode-names.sh). Dumps the
 # character name table that Jython uses for `\N{...}` escapes in unicode
-# literals, in the form iglint embeds.
+# literals, in the form ignition-lint embeds.
 #
 # usage: jython jython_unicode_names.py OUT_DIR
 #
 # Jython resolves `\N{name}` with org.python.modules.ucnhash (ucnhash.dat in
 # the Jython jar): a name is split into words, every word of the word list is
 # replaced by its index and the resulting bytes are looked up in a sorted
-# table. iglint repeats the encoding, so this script dumps
+# table. ignition-lint repeats the encoding, so this script dumps
 #
 #   * the word list with the index Jython gives each word,
 #   * every encoded name that Jython's lookup finds, with its code point,
@@ -16,7 +16,7 @@
 #     Integer.parseInt instead of looking it up).
 #
 # OUT_DIR gets table.bin and table.rs (see
-# crates/iglint_python/src/unicode_names.rs for the format) and names.tsv,
+# crates/ignition_lint_python/src/unicode_names.rs for the format) and names.tsv,
 # every name Jython accepts with its code point, for checking.
 import struct
 import sys

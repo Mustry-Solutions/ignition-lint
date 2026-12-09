@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare ign-lint 0.6.4 with `iglint ign-lint` on one corpus.
+"""Compare ign-lint 0.6.4 with `ignition-lint ign-lint` on one corpus.
 
 Runs both with the same ign-lint flags (from the corpus directory, each with
 its own --results-output), parses the two results reports, matches findings
@@ -7,8 +7,8 @@ per file, rule and node path, and classifies every difference:
 
   expected       documented in docs/compat/ign-lint-differences.md
                  (the category names the section)
-  ign-lint-only  unexplained: a potential iglint false negative
-  iglint-only    unexplained: a potential iglint false positive
+  ign-lint-only  unexplained: a potential ignition-lint false negative
+  ignition-lint-only    unexplained: a potential ignition-lint false positive
 
 Matched findings (identical, or equal after normalising documented wording)
 are also compared by severity. A severity difference is expected when a
@@ -18,12 +18,12 @@ Usage:
   bench/parity.py CORPUS [--out DIR] [--private] [--list] -- IGN-LINT FLAGS...
 
 Example:
-  bench/parity.py /tmp/iglint-corpora/medium -- \\
+  bench/parity.py /tmp/ignition-lint-corpora/medium -- \\
       --config bench/configs/rules-only.json --files 'projects/**/view.json'
 
-With --private (or when CORPUS is $IGLINT_PRIVATE_CORPUS) only aggregate
+With --private (or when CORPUS is $IGNITION_LINT_PRIVATE_CORPUS) only aggregate
 counts are printed; the detailed lists go to --out, which must be outside
-the iglint repository (default ~/.cache/iglint-bench/parity-private).
+the ignition-lint repository (default ~/.cache/ignition-lint-bench/parity-private).
 """
 
 import argparse
@@ -36,10 +36,10 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-BENCH_HOME = Path(os.environ.get("BENCH_HOME", Path.home() / ".cache/iglint-bench"))
+BENCH_HOME = Path(os.environ.get("BENCH_HOME", Path.home() / ".cache/ignition-lint-bench"))
 DEFAULT_IGN_LINT = os.environ.get("IGN_LINT", str(BENCH_HOME / "venv/bin/ign-lint"))
-DEFAULT_IGLINT = os.environ.get(
-    "IGLINT", str(Path(os.environ.get("CARGO_TARGET_DIR", BENCH_HOME / "target")) / "release/iglint")
+DEFAULT_IGNITION_LINT = os.environ.get(
+    "IGNITION_LINT", str(Path(os.environ.get("CARGO_TARGET_DIR", BENCH_HOME / "target")) / "release/ignition-lint")
 )
 
 ABBREVIATIONS = (
@@ -182,7 +182,7 @@ DYNAMIC_ACCESS = re.compile(
 
 # A call of a dotted name that is not rooted at a script's own objects:
 # a project library function. When any library module evaluates computed
-# strings or reaches a frame, iglint treats such a call as reading every
+# strings or reaches a frame, ignition-lint treats such a call as reading every
 # name it could reach (rounds 4 and 5), so it does not report the view's
 # containers as unused. The root excludes `self`, the Ignition globals and
 # the objects a script reaches from them.
@@ -270,18 +270,18 @@ def classify(f, side, views):
     """Category for an unmatched finding, or None when unexplained."""
     rule, path, text = f["rule"], f["path"], f["text"]
     if rule == "ComponentReferenceValidationRule":
-        if side == "iglint" and ".scripts.extensionFunctions[" in path and "not found as sibling" in text:
+        if side == "ignition-lint" and ".scripts.extensionFunctions[" in path and "not found as sibling" in text:
             return "SCR305: extension functions are scripts and are checked (bug 1)"
         if side == "ign-lint" and (".scripts." in path or ".events." in path or "onChange" in path or "self." in text):
             return "not compared: ComponentReferenceValidationRule script part (SCR305)"
-        if side == "iglint" and re.search(r"(view parameter|custom property) `[^`]*` is not defined", text):
+        if side == "ignition-lint" and re.search(r"(view parameter|custom property) `[^`]*` is not defined", text):
             return "BIND005: custom/params existence"
-        if side == "iglint" and _query_parameter(views.get(f["file"]), path):
+        if side == "ignition-lint" and _query_parameter(views.get(f["file"]), path):
             return "BIND005: references in query parameters and other binding expressions are checked"
         if not path.startswith("root"):
             return "BIND005: view-level bindings resolve from the view (bug 20)"
     if rule == "BadComponentReferenceRule":
-        if side == "iglint" and "extensionFunctions" in path:
+        if side == "ignition-lint" and "extensionFunctions" in path:
             return "whole run: extension functions are scripts (bug 1)"
         m = re.match(r"\w[\w ]* contains '(.*?)'", text)
         if side == "ign-lint" and m:
@@ -296,9 +296,9 @@ def classify(f, side, views):
             return "NAME001: no self-collision message (bug 7)"
         if m and side == "ign-lint" and m.group(1).startswith("$"):
             return "NAME001: dataset encoding keys (`$`, `$columns`) are Ignition's names"
-        if side == "iglint" and isinstance(resolve(views.get(f["file"]), path), (dict, list)):
+        if side == "ignition-lint" and isinstance(resolve(views.get(f["file"]), path), (dict, list)):
             return "NAME001: keys whose value is an object or array are checked"
-        if side == "iglint" and _propconfig_only(views.get(f["file"]), path):
+        if side == "ignition-lint" and _propconfig_only(views.get(f["file"]), path):
             return "NAME001: propConfig-only component properties are checked"
     if rule == "PollingIntervalRule" and side == "ign-lint":
         if re.search(r"(?<![A-Za-z_])now\s*\(\s*\)", text) or re.search(r"[A-Za-z_]now\s*\(", text):
@@ -320,12 +320,12 @@ def classify(f, side, views):
         if side == "ign-lint" and view is not None and DYNAMIC_ACCESS.search(json.dumps(view)):
             return "VIEW015: a script reads the container dynamically, which counts as reading every property"
         if side == "ign-lint" and view is not None and LIBRARY_CALL.search(json.dumps(view)):
-            return "VIEW015: a script calls a library function whose module evaluates computed strings or reaches a frame, so iglint reads every property it could reach (rounds 4-5 precision cost)"
-        if side == "iglint":
+            return "VIEW015: a script calls a library function whose module evaluates computed strings or reaches a frame, so ignition-lint reads every property it could reach (rounds 4-5 precision cost)"
+        if side == "ignition-lint":
             if view is not None and _mentioned_elsewhere(view, path):
                 return "VIEW015: exact references; writes and look-alike names are not reads (bugs 21-23)"
             return None
-    if rule == "ExcessiveContextDataRule" and side == "iglint":
+    if rule == "ExcessiveContextDataRule" and side == "ignition-lint":
         return "VIEW006: complete measurement (bug 24)"
     return None
 
@@ -375,7 +375,7 @@ def _propconfig_only(view, path):
 
 
 def classify_severity(f, g):
-    """Category for a matched pair (`f` from ign-lint, `g` from iglint) whose
+    """Category for a matched pair (`f` from ign-lint, `g` from ignition-lint) whose
     severities differ, or None when unexplained. PylintScriptRule findings
     are not matched, so no documented severity mapping applies to the
     compared rules."""
@@ -482,18 +482,18 @@ def main():
     ap.add_argument("--private", action="store_true", help="print aggregates only")
     ap.add_argument("--list", action="store_true", help="print unexplained differences (not with --private)")
     ap.add_argument("--ign-lint", default=DEFAULT_IGN_LINT)
-    ap.add_argument("--iglint", default=DEFAULT_IGLINT)
+    ap.add_argument("--ignition-lint", default=DEFAULT_IGNITION_LINT)
     ap.add_argument("--reuse", action="store_true", help="reuse existing reports in --out")
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
     a = ap.parse_args(argv[:split])
     flags = argv[split + 1 :]
     corpus = Path(a.corpus).resolve()
-    private_env = os.environ.get("IGLINT_PRIVATE_CORPUS")
+    private_env = os.environ.get("IGNITION_LINT_PRIVATE_CORPUS")
     private = a.private or (private_env and Path(private_env).resolve() == corpus)
     out = Path(a.out or (BENCH_HOME / "parity-private" if private else REPO / "bench/results/parity" / corpus.name)).resolve()
     if private and (out == REPO or REPO in out.parents):
-        sys.exit("parity: --out must be outside the iglint repository for a private corpus")
+        sys.exit("parity: --out must be outside the ignition-lint repository for a private corpus")
     out.mkdir(parents=True, exist_ok=True)
     # Flags that name files are resolved against the caller's directory.
     resolved = []
@@ -508,14 +508,14 @@ def main():
     # scratch copy of the configuration in --out, with `debug` off and
     # every `debug_dir` pointed into --out.
     resolved = _debug_off_config(resolved, out, corpus)
-    ign_report, ig_report = out / "ign-lint.results.txt", out / "iglint.results.txt"
+    ign_report, ig_report = out / "ign-lint.results.txt", out / "ignition-lint.results.txt"
     if not a.reuse:
         for report in (ign_report, ig_report):
             if report.exists():
                 report.unlink()
         rc1 = run([a.ign_lint, *resolved, "--results-output", str(ign_report)], corpus, out / "ign-lint.log")
-        rc2 = run([a.iglint, "ign-lint", *resolved, "--results-output", str(ig_report)], corpus, out / "iglint.log")
-        print(f"exit codes: ign-lint {rc1}, iglint {rc2}")
+        rc2 = run([a.ignition_lint, "ign-lint", *resolved, "--results-output", str(ig_report)], corpus, out / "ignition-lint.log")
+        print(f"exit codes: ign-lint {rc1}, ignition-lint {rc2}")
 
     left, right = parse_results(ign_report), parse_results(ig_report)
     views = ViewCache(corpus)
@@ -533,7 +533,7 @@ def main():
     stats = collections.defaultdict(collections.Counter)
     diffs = []
     pairs = []
-    remaining = {"ign-lint": [], "iglint": []}
+    remaining = {"ign-lint": [], "ignition-lint": []}
     # Pass 1: exact, pass 2: normalised message.
     pool = collections.defaultdict(list)
     for f in compared_right:
@@ -559,7 +559,7 @@ def main():
             stats[f["rule"]]["expected: wording"] += 1
         else:
             remaining["ign-lint"].append(f)
-    remaining["iglint"] = [f for fs in pool2.values() for f in fs]
+    remaining["ignition-lint"] = [f for fs in pool2.values() for f in fs]
 
     categories = collections.Counter()
     for side, fs in remaining.items():
@@ -582,21 +582,21 @@ def main():
         if cat:
             severity_categories[cat] += 1
         else:
-            severity_diffs.append({"ign-lint severity": f["severity"], "iglint severity": g["severity"], **f})
+            severity_diffs.append({"ign-lint severity": f["severity"], "ignition-lint severity": g["severity"], **f})
     print(
-        f"\nfindings: ign-lint {len(left)}, iglint {len(right)}; compared (without "
-        f"{PYLINT}): ign-lint {len(compared_left)}, iglint {len(compared_right)}"
+        f"\nfindings: ign-lint {len(left)}, ignition-lint {len(right)}; compared (without "
+        f"{PYLINT}): ign-lint {len(compared_left)}, ignition-lint {len(compared_right)}"
     )
-    print(f"{'rule':38} {'identical':>9} {'expected':>9} {'ign-lint-only':>13} {'iglint-only':>11}")
+    print(f"{'rule':38} {'identical':>9} {'expected':>9} {'ign-lint-only':>13} {'ignition-lint-only':>11}")
     for r in rules:
         s = stats[r]
-        print(f"{r:38} {s['identical']:>9} {s['expected']:>9} {s['ign-lint-only']:>13} {s['iglint-only']:>11}")
+        print(f"{r:38} {s['identical']:>9} {s['expected']:>9} {s['ign-lint-only']:>13} {s['ignition-lint-only']:>11}")
     if stats and any(stats[r]["expected: wording"] for r in rules):
         categories["message wording (bugs 8, 18)"] += sum(stats[r]["expected: wording"] for r in rules)
     print(
-        f"\nnot compared: {PYLINT} (SCR900) findings, ign-lint {len(pylint_left)}, iglint "
+        f"\nnot compared: {PYLINT} (SCR900) findings, ign-lint {len(pylint_left)}, ignition-lint "
         f"{len(pylint_right)}.\nThey are set aside before matching (in no column above) and "
-        "compared by message code\nbelow. They differ by design: iglint drops ign-lint's "
+        "compared by message code\nbelow. They differ by design: ignition-lint drops ign-lint's "
         "combined-file header messages\n(C0103, W1405), does not report E0602 for names Ignition "
         "injects, and reports W0702\nonce, as SCR106."
     )
@@ -608,7 +608,7 @@ def main():
     for (side, rule, shape), n in unexplained.most_common():
         print(f"  {n:6}  {side:13} {rule:34} {shape if not private else ''}")
     # PylintScriptRule (SCR900): ign-lint lints one combined file per view,
-    # iglint every script on its own, so lines and file-level messages
+    # ignition-lint every script on its own, so lines and file-level messages
     # differ. Compare (file, node path, message code) multisets.
     def codes(findings):
         c = collections.Counter()
@@ -625,34 +625,34 @@ def main():
             both = min(lc[k], rc[k])
             per_code[k[2]]["both"] += both
             per_code[k[2]]["ign-lint-only"] += lc[k] - both
-            per_code[k[2]]["iglint-only"] += rc[k] - both
+            per_code[k[2]]["ignition-lint-only"] += rc[k] - both
         print("\nPylintScriptRule / SCR900 by message code (file, node path, code):")
-        print(f"  {'code':6} {'both':>6} {'ign-lint-only':>13} {'iglint-only':>11}")
+        print(f"  {'code':6} {'both':>6} {'ign-lint-only':>13} {'ignition-lint-only':>11}")
         for code, c in sorted(per_code.items(), key=lambda kv: -sum(kv[1].values()))[:20]:
-            print(f"  {code:6} {c['both']:>6} {c['ign-lint-only']:>13} {c['iglint-only']:>11}")
+            print(f"  {code:6} {c['both']:>6} {c['ign-lint-only']:>13} {c['ignition-lint-only']:>11}")
     differing = sum(severity_categories.values()) + len(severity_diffs)
     print(f"\nseverity of {len(pairs)} matched findings: {len(pairs) - differing} same, {differing} different")
     for c, n in severity_categories.most_common():
         print(f"  {n:6}  expected: {c}")
     unexplained_severity = collections.Counter(
-        (d["rule"], d["ign-lint severity"], d["iglint severity"]) for d in severity_diffs
+        (d["rule"], d["ign-lint severity"], d["ignition-lint severity"]) for d in severity_diffs
     )
     for (rule, sl, sr), n in unexplained_severity.most_common():
-        print(f"  {n:6}  unexplained: {rule:34} ign-lint {sl}, iglint {sr}")
+        print(f"  {n:6}  unexplained: {rule:34} ign-lint {sl}, ignition-lint {sr}")
     (out / "differences.json").write_text(json.dumps(diffs, indent=1, ensure_ascii=False), encoding="utf-8")
     (out / "severity-differences.json").write_text(
         json.dumps(severity_diffs, indent=1, ensure_ascii=False), encoding="utf-8"
     )
     summary = {
-        "findings": {"ign-lint": len(left), "iglint": len(right)},
-        "compared": {"ign-lint": len(compared_left), "iglint": len(compared_right)},
-        "not compared": {PYLINT: {"ign-lint": len(pylint_left), "iglint": len(pylint_right)}},
+        "findings": {"ign-lint": len(left), "ignition-lint": len(right)},
+        "compared": {"ign-lint": len(compared_left), "ignition-lint": len(compared_right)},
+        "not compared": {PYLINT: {"ign-lint": len(pylint_left), "ignition-lint": len(pylint_right)}},
         "identical": sum(stats[r]["identical"] for r in rules),
         "expected": sum(stats[r]["expected"] for r in rules),
         "expected by category": dict(categories),
         "unexplained": {
             "ign-lint-only": sum(stats[r]["ign-lint-only"] for r in rules),
-            "iglint-only": sum(stats[r]["iglint-only"] for r in rules),
+            "ignition-lint-only": sum(stats[r]["ignition-lint-only"] for r in rules),
         },
         "severity": {
             "matched": len(pairs),
@@ -668,7 +668,7 @@ def main():
         for d in diffs:
             print(f"{d['side']:13} {d['file']}  {d['rule']}: {d['raw']}")
         for d in severity_diffs:
-            print(f"severity      {d['file']}  {d['rule']}: ign-lint {d['ign-lint severity']}, iglint {d['iglint severity']}: {d['raw']}")
+            print(f"severity      {d['file']}  {d['rule']}: ign-lint {d['ign-lint severity']}, ignition-lint {d['ignition-lint severity']}: {d['raw']}")
     return 0
 
 

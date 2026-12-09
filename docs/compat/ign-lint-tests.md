@@ -2,7 +2,7 @@
 
 Companion to [ign-lint.md](ign-lint.md). It records:
 
-1. how the parity fixtures in `crates/iglint_linter/tests/fixtures/ign-lint/`
+1. how the parity fixtures in `crates/ignition_lint_linter/tests/fixtures/ign-lint/`
    were produced (exact commands), their file formats and how to compare
    against them;
 2. a catalogue of the upstream ign-lint v0.6.4 test suite (`tests/`), so the
@@ -13,7 +13,7 @@ Companion to [ign-lint.md](ign-lint.md). It records:
 ### 1.1 Layout
 
 ```text
-crates/iglint_linter/tests/fixtures/ign-lint/
+crates/ignition_lint_linter/tests/fixtures/ign-lint/
   LICENSE                     upstream MIT notice, with attribution
   variants.json               named rule configurations (see 1.4)
   generate_expected.py        regenerates every expected*.json
@@ -23,7 +23,7 @@ crates/iglint_linter/tests/fixtures/ign-lint/
   cases/<Name>/resource.json  copied unchanged
   cases/<Name>/expected.json            findings, default config
   cases/<Name>/expected-variants.json   findings and fixes per variant
-  probes/<Name>/view.json     original iglint views pinning quirks and bugs (6 views)
+  probes/<Name>/view.json     original ignition-lint views pinning quirks and bugs (6 views)
   probes/<Name>/expected*.json
 ```
 
@@ -62,7 +62,7 @@ with ign-lint and writes its debug copies to `./.ignition-lint/debug`:
 
 ```sh
 mkdir -p /tmp/ignlint-run && cd /tmp/ignlint-run
-FIX=<repo>/crates/iglint_linter/tests/fixtures/ign-lint
+FIX=<repo>/crates/ignition_lint_linter/tests/fixtures/ign-lint
 
 # expected.json and expected-variants.json for every view under cases/ and probes/
 /tmp/ignlint-venv-064/bin/python -I "$FIX/generate_expected.py" "$FIX"
@@ -112,7 +112,7 @@ others). Kwargs are taken verbatim from upstream tests where one exists:
 | variant | rule | source |
 |---|---|---|
 | np-pascal-component-error, np-camel-component-error, np-snake-component-error, np-kebab-component | NamePatternRule | test_component_naming fixture tests |
-| np-screaming-component, np-title-component, np-lower-component | NamePatternRule | iglint (conventions upstream never tests) |
+| np-screaming-component, np-title-component, np-lower-component | NamePatternRule | ignition-lint (conventions upstream never tests) |
 | np-convention-only | NamePatternRule | test_cli_integration |
 | np-target-string | NamePatternRule | test_discovery (string `target_node_types`) |
 | np-property-camel | NamePatternRule | test_component_naming |
@@ -127,7 +127,7 @@ others). Kwargs are taken verbatim from upstream tests where one exists:
 | pylint-e-warning | PylintScriptRule | test_pylint_category_mapping |
 | bcr-case-insensitive, bcr-sibling-only-warning | BadComponentReferenceRule | test_bad_component_reference |
 | crv-no-scripts, crv-no-expressions, crv-no-property-bindings | ComponentReferenceValidationRule | test_component_reference_validation |
-| ecd-tight | ExcessiveContextDataRule | iglint (small thresholds so small views trigger every detector) |
+| ecd-tight | ExcessiveContextDataRule | ignition-lint (small thresholds so small views trigger every detector) |
 | access-private, access-public, access-protected-exempt | PropertyAccessRule | test_property_access |
 | persistence-false, persistence-true, persistence-false-no-exempt | PropertyPersistenceRule | test_property_persistence |
 

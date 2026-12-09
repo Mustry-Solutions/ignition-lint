@@ -24,8 +24,8 @@ function waitForDiagnostics(uri: vscode.Uri, missing: boolean): Promise<void> {
 export async function run(): Promise<void> {
   // Running a contributed command activates the extension just as it does
   // from the Command Palette, including starting the actual server binary.
-  await vscode.commands.executeCommand("iglint.showOutput");
-  assert.equal(vscode.extensions.getExtension("mustry-solutions.iglint")?.isActive, true);
+  await vscode.commands.executeCommand("ignitionLint.showOutput");
+  assert.equal(vscode.extensions.getExtension("mustry-solutions.ignition-lint")?.isActive, true);
 
   const folder = vscode.workspace.workspaceFolders![0].uri;
   const uri = vscode.Uri.joinPath(folder, "projects/demo/com.inductiveautomation.perspective/views/Main/view.json");
@@ -41,13 +41,13 @@ export async function run(): Promise<void> {
   edit.replace(uri, new vscode.Range(document.positionAt(offset), document.positionAt(offset + original.length)), "view.custom.missing");
   assert.equal(await vscode.workspace.applyEdit(edit), true);
   await reported;
-  console.log("iglint: missing custom property reported for an unsaved binding change");
+  console.log("ignition-lint: missing custom property reported for an unsaved binding change");
 
   const cleared = waitForDiagnostics(uri, false);
   const restore = new vscode.WorkspaceEdit();
   restore.replace(uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), source);
   assert.equal(await vscode.workspace.applyEdit(restore), true);
   await cleared;
-  console.log("iglint: diagnostic cleared after correcting the binding");
+  console.log("ignition-lint: diagnostic cleared after correcting the binding");
   await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
 }

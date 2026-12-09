@@ -1,7 +1,7 @@
 {
   "corpus": "medium",
   "seed": 1,
-  "command": "iglint check --no-cache",
+  "command": "ignition-lint check --no-cache",
   "min_seconds": 0.1262,
   "median_seconds": 0.1296
 }

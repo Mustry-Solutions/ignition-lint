@@ -1,7 +1,7 @@
-# Ignition 8.3 file format, as iglint models it
+# Ignition 8.3 file format, as ignition-lint models it
 
 Status: verified against Ignition 8.3.3 (`inductiveautomation/ignition:8.3.3`).
-Audience: iglint contributors. This is the reference for `iglint_project`
+Audience: ignition-lint contributors. This is the reference for `ignition_lint_project`
 (discovery and resource model), for the script wrappers in DESIGN.md and for
 rule design.
 
@@ -23,7 +23,7 @@ How facts were established, in order of authority:
 * **[docs]**: public documentation, not independently verified. Marked as such.
 
 All examples are invented. The fixtures in
-`crates/iglint_project/tests/fixtures/basic/` contain every structure described
+`crates/ignition_lint_project/tests/fixtures/basic/` contain every structure described
 here, formatted the way Ignition writes it. Everything in them that can be
 loaded without a Designer session was loaded on a real 8.3.3 gateway: the
 projects started, the gateway event scripts ran, and the tags and UDTs were read back.
@@ -70,7 +70,7 @@ that owns the resource type and the second is the **type id**:
   below `ignition/script-python/` (the resource does not exist, references
   to it fail). Files outside `<moduleId>/<typeId>/` directories, and files
   of a resource that its type does not read (a `helper.py` next to a
-  library `code.py`), are ignored the same way. iglint lints such files
+  library `code.py`), are ignored the same way. ignition-lint lints such files
   anyway (a manifest-less directory as the resource its main file implies,
   other files standalone), keeps them out of inheritance and reference
   resolution, and reports them with `REF009`.
@@ -178,7 +178,7 @@ attributes `uuid`, `enabled`, `lastModification*`. Selected types:
 | `ignition/tag-definition/<provider>/...` | Tags, see section 9. |
 | `ignition/tag-type-definition/<provider>/...` | UDT definitions, see section 9. |
 | `ignition/database-connection/<name>/config.json` | `connectURL`, `driver`, `translator`, pool settings, `validationQuery`, `password` (secret: `{"type": "Embedded", "data": {...ciphertext...}}` or `{"type": "Referenced", "data": {"providerName", "secretName"}}`). |
-| `ignition/database-driver`, `database-translator`, `user-source`, `identity-provider`, `security-levels`, `security-zone`, `api-token`, `secret-provider`, `opc-connection`, `store-and-forward-engine`, `alarm-journal`, `email-profile`, `schedule`, `holiday`, `roster-config`, `translations`, `images`, `system-properties`, `gateway-network-*`, ... | Platform settings. iglint only needs names (for reference checks). |
+| `ignition/database-driver`, `database-translator`, `user-source`, `identity-provider`, `security-levels`, `security-zone`, `api-token`, `secret-provider`, `opc-connection`, `store-and-forward-engine`, `alarm-journal`, `email-profile`, `schedule`, `holiday`, `roster-config`, `translations`, `images`, `system-properties`, `gateway-network-*`, ... | Platform settings. ignition-lint only needs names (for reference checks). |
 | `com.inductiveautomation.opcua/device/<name>` | OPC UA driver devices. |
 | `com.inductiveautomation.historian/historian-provider/<name>` | Historian providers (names used by `historyProvider`). |
 | `com.inductiveautomation.perspective/themes`, `icons`, `fonts` | Gateway-wide Perspective assets (theme names, icon libraries). |
@@ -398,7 +398,7 @@ re-indentation) [jar]. Consequences, all verified on the gateway:
   to load (`NameError`). A `def` of the name inside the body, also after
   `global`, does not change what is called. `SCR307` reports these.
 
-iglint therefore parses the file **as written** (that is what the user edits),
+ignition-lint therefore parses the file **as written** (that is what the user edits),
 and additionally checks that line 1 is exactly the canonical header (rule
 material).
 
@@ -471,7 +471,7 @@ inside these headers:
 Tag headers have no spaces after commas and end with `\n`; the body follows
 directly. Custom method headers have no space after `self,` and no space
 between parameters. The exact header text matters only for byte-accurate
-column mapping of the first body line (it does not), so iglint may use these
+column mapping of the first body line (it does not), so ignition-lint may use these
 strings verbatim.
 
 `origin` values seen in change scripts: `Binding`, `BindingWriteback`,
@@ -496,14 +496,14 @@ module, a gateway message handler and a `compileFunction` call [gw]:
   header, so the first body line is line 2 (an error) and the second body
   line is line 3 (fine). A file whose line 1 is a coding comment followed by
   the `def` loses its header (section 5.1) and the comment lands on line 2:
-  same error. iglint parses every script with
-  `SourceKind::Unicode` (`iglint_python`), which matches.
+  same error. ignition-lint parses every script with
+  `SourceKind::Unicode` (`ignition_lint_python`), which matches.
 * **Byte order mark.** A UTF-8 BOM is **not** skipped: a library module
   starting with one fails with `SyntaxError: no viable alternative at
   character '\ufeff'` (line 1); BOM plus coding declaration gives the
   encoding error. In an event file the BOM hides the `def` header, so the
   whole file becomes the body and the BOM sits on line 2 (`no viable
-  alternative at character`). `iglint_python` skips a leading BOM (as
+  alternative at character`). `ignition_lint_python` skips a leading BOM (as
   CPython and Jython do for files read from disk); `SCR001` reports it
   separately for scripts whose source starts with one. Plain `compile()` of
   a byte string accepts BOMs and declarations; only the unicode path
@@ -514,8 +514,8 @@ module, a gateway message handler and a `compileFunction` call [gw]:
   `u'caf\ufffd'` (one U+FFFD per maximal invalid sequence, as Java's
   decoders do), and the module compiles and runs with the replacement
   character in its strings [jar]. A coding declaration does not help (see
-  above). iglint reads files the same way (offsets kept, see
-  `iglint_text::decode_utf8`) and reports the sequences with `VIEW007`.
+  above). ignition-lint reads files the same way (offsets kept, see
+  `ignition_lint_text::decode_utf8`) and reports the sequences with `VIEW007`.
 * **No compiler flags.** `print` is a statement, `1/2 == 0`, `'x'` is a
   `str` (code object `co_flags` without future flags) in library modules,
   event scripts and WebDev handlers alike.
@@ -563,14 +563,14 @@ Jython runtime facts that rules rely on (checked with IA's Jython 2.7.3):
   = 1, 2`, also in `for`, `with ... as` and `except E, (b, a[(yield)])`
   targets; `IllegalArgumentException`; a single target, a chain of single
   targets, an augmented assignment and `del` compile): see
-  `crates/iglint_python_semantic/tests/oracle/compile.cases` and
+  `crates/ignition_lint_python_semantic/tests/oracle/compile.cases` and
   `oracle/compile_cross.py`, recorded with `oracle/run-oracle.sh
   --compile`.
 
 #### Names that statements create [oracle]
 
 Measured with `oracle/run-oracle.sh --implicit`
-(`crates/iglint_python_semantic/tests/oracle/implicit_names.cases` and
+(`crates/ignition_lint_python_semantic/tests/oracle/implicit_names.cases` and
 `.expected`, checked by `tests/implicit_names_oracle.rs`): each source runs
 as a project library module loaded by Ignition's `ScriptManager`, as the
 body of an event function compiled with `ScriptManager.compileFunction`,
@@ -603,7 +603,7 @@ from the start.
 
 Measured with `oracle/run-oracle.sh --compile` (full `compile()` of a
 unicode source, the call above), recorded in
-`crates/iglint_python_semantic/tests/limits_oracle.rs`. All of them fail
+`crates/ignition_lint_python_semantic/tests/limits_oracle.rs`. All of them fail
 in `compile()`, so the script never loads; the errors are Java exceptions,
 not `SyntaxError`s. They are the same with the default 1 MiB thread stack
 and with `-Xss16m`.
@@ -638,7 +638,7 @@ and with `-Xss16m`.
   of more than 16,000 UTF-16 units from chunks: variable, parameter,
   `global`, imported and free variable names, attributes, keywords and
   docstrings of 1,000,000 characters compile
-  (`crates/iglint_python_semantic/tests/limits_oracle.rs`). Each chunk
+  (`crates/ignition_lint_python_semantic/tests/limits_oracle.rs`). Each chunk
   costs bytecode: 1,000 reads of an attribute of 16,001 characters take
   38,889 bytes, of 10 characters 17,889. `SCR002` reports the method name
   limit exactly for these positions; a method numbered 10 or more fails a
@@ -672,7 +672,7 @@ and with `-Xss16m`.
   (`-1` included; a dict counts keys and values) is filled in separate
   methods (`set$$0`, ...): the unit holds only a 16-byte call, so
   `x = [1, 1, ...]` with 49,993 elements compiles. `SCR002` adds a lower
-  bound of each of these costs (`iglint_python_semantic::code_units`) and
+  bound of each of these costs (`ignition_lint_python_semantic::code_units`) and
   reports a unit only when the bound exceeds 65,535 bytes;
   `tests/method_size_oracle.rs` checks the bound against every recorded
   method of about 2,300 generated programs and that every reported shape
@@ -701,7 +701,7 @@ and with `-Xss16m`.
   argument inside generator`, `unqualified exec is not allowed ...`,
   duplicate arguments, `name 'x' is local and global`, `can not assign to
   __debug__` and misplaced `from __future__` imports. The cases are in
-  `crates/iglint_python_semantic/tests/oracle/compile.cases`.
+  `crates/ignition_lint_python_semantic/tests/oracle/compile.cases`.
 * **Class too large.** A module compiles to one Java class with at most
   65,535 constant pool entries (`org.python.objectweb.asm.
   ClassTooLargeException: Class too large`). A distinct string constant
@@ -722,7 +722,7 @@ The Designer writes `view.json` with Gson [corpus]:
   newline.
 * HTML-safe escaping: `'` `=` `<` `>` `&` are written as `\u0027` `\u003d`
   `\u003c` `\u003e` `\u0026`. Scripts and expressions are therefore full of
-  escapes and the decoded-offset map in `iglint_json` is mandatory.
+  escapes and the decoded-offset map in `ignition_lint_json` is mandatory.
 * Hand-edited files (or files from other tools) may use raw characters,
   other key orders and a trailing newline. Both must parse.
 
@@ -742,8 +742,8 @@ view fails, measured on 8.3.3 on threads with the default 1 MiB stack:
   levels deep did not render (256 rendered), without a gateway log entry.
 
 The thresholds vary with JIT state and stack contents, so there is no
-exact limit. iglint parses any depth without recursion but analyses files
-nested at most 8,192 levels (`iglint_project::MAX_JSON_DEPTH`), far above
+exact limit. ignition-lint parses any depth without recursion but analyses files
+nested at most 8,192 levels (`ignition_lint_project::MAX_JSON_DEPTH`), far above
 every failure observed; deeper files are reported by `VIEW001`.
 
 ### 6.2 Top level
@@ -1260,11 +1260,11 @@ value is a dict with one of `json`, `html`, `file`, `bytes`, `response`.
 
 ---
 
-## 11. Facts that matter for iglint
+## 11. Facts that matter for ignition-lint
 
 1. **Two script storage styles.** Gateway/session/WebDev files contain a full
    `def`; Perspective and tag scripts contain a tab-indented body in a JSON
-   string. Both are compiled inside a canonical header that iglint must
+   string. Both are compiled inside a canonical header that ignition-lint must
    reproduce (5.2, 5.3).
 2. **The header line in `.py` event files is replaced**, not executed (5.1).
 3. **Top-level script packages are globals**; `project.` and `shared.` do not
@@ -1479,7 +1479,7 @@ Other modules: `com.inductiveautomation.webdev/resources`,
 
 ## Appendix B. Machine-readable sources inside the image
 
-For `iglint_stubs` generation:
+For `ignition_lint_stubs` generation:
 
 | Data | Location in the image |
 |---|---|
@@ -1492,7 +1492,7 @@ For `iglint_stubs` generation:
 
 ## Appendix C. Fixtures
 
-`crates/iglint_project/tests/fixtures/basic/`:
+`crates/ignition_lint_project/tests/fixtures/basic/`:
 
 | Path | Covers |
 |---|---|

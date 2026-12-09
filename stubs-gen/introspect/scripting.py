@@ -286,5 +286,5 @@ def main():
     }
 
 
-if not globals().get("IGLINT_LIBRARY"):
+if not globals().get("IGNITION_LINT_LIBRARY"):
     result = main()

@@ -34,9 +34,11 @@ import org.slf4j.LoggerFactory;
 public final class Fixer {
     private static final Logger logger =
             LoggerFactory.getLogger(IgnitionLintConstants.LOGGER_PREFIX + ".Designer.Fixer");
-    /** A suppression at the start of a comment, the only place the linter reads one. */
+    // A suppression at the start of a comment, the only place the linter reads one. `iglint:` is
+    // the marker of the linter's former name.
     private static final Pattern SUPPRESSION =
-            Pattern.compile("#\\s*iglint:\\s*ignore(-file)?\\s*(?:\\[([^\\]]*)])?");
+            Pattern.compile(
+                    "#\\s*(?:ignition-lint|iglint):\\s*ignore(-file)?\\s*(?:\\[([^\\]]*)])?");
 
     private final DesignerContext context;
     private final LintClient client;
@@ -102,9 +104,7 @@ public final class Fixer {
                 && fileOf(finding) != null;
     }
 
-    /**
-     * Adds {@code # iglint: ignore[CODE]} to the line the finding starts on in the current text.
-     */
+    /** Adds a suppression of the finding's code to the line it starts on in the current text. */
     public void suppress(Finding finding) {
         ResourceFile file = fileOf(finding);
         if (file == null) {
@@ -131,9 +131,9 @@ public final class Fixer {
     /**
      * The text with a suppression of {@code code} on a 1-based line. The linter reads a suppression
      * only at the start of a comment and only for findings that start on the comment's line: an
-     * existing {@code # iglint: ignore[...]} there takes the code, another comment gets the
-     * suppression in front of it. Null when the line does not exist, or ends inside a string or
-     * with a backslash continuation, where a comment cannot go.
+     * existing suppression comment there takes the code, another comment gets the suppression in
+     * front of it. Null when the line does not exist, or ends inside a string or with a backslash
+     * continuation, where a comment cannot go.
      */
     public static String withSuppression(String text, int line, String code) {
         List<PythonLines.Line> lines = PythonLines.of(text);
@@ -145,7 +145,7 @@ public final class Fixer {
             return null;
         }
         int end = l.end() > l.start() && text.charAt(l.end() - 1) == '\r' ? l.end() - 1 : l.end();
-        String suppression = "# iglint: ignore[" + code + "]";
+        String suppression = "# " + IgnitionLintConstants.LINTER_NAME + ": ignore[" + code + "]";
         String result;
         if (l.comment() < 0) {
             result = text.substring(l.start(), end).stripTrailing() + "  " + suppression;

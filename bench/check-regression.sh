@@ -11,7 +11,7 @@
 # other load. Baselines are machine-specific: record them on the CI runner.
 #
 # Environment: RUNS, THRESHOLD (default 0.10), CORPORA_DIR (default
-# ~/.cache/iglint-bench/corpora), IGLINT_THREADS (default: all CPUs),
+# ~/.cache/ignition-lint-bench/corpora), IGNITION_LINT_THREADS (default: all CPUs),
 # CARGO_TARGET_DIR.
 set -euo pipefail
 
@@ -20,24 +20,24 @@ repo="$(dirname "$here")"
 baseline="$here/baseline.json"
 runs="${RUNS:-15}"
 threshold="${THRESHOLD:-0.10}"
-corpus="${CORPORA_DIR:-$HOME/.cache/iglint-bench/corpora}/medium"
+corpus="${CORPORA_DIR:-$HOME/.cache/ignition-lint-bench/corpora}/medium"
 target="${CARGO_TARGET_DIR:-$repo/target}"
 
 # shellcheck disable=SC1091
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
-(cd "$repo" && CARGO_TARGET_DIR="$target" cargo build --release -q -p iglint -p iglint_bench_gen)
+(cd "$repo" && CARGO_TARGET_DIR="$target" cargo build --release -q -p ignition-lint -p ignition_lint_bench_gen)
 if [[ ! -f "$corpus/.complete" ]]; then
   mkdir -p "$(dirname "$corpus")"
-  "$target/release/iglint-bench-gen" --size medium --seed 1 --out "$corpus" --force >/dev/null
+  "$target/release/ignition-lint-bench-gen" --size medium --seed 1 --out "$corpus" --force >/dev/null
   touch "$corpus/.complete"
 fi
 
 threads=()
-[[ -n "${IGLINT_THREADS:-}" ]] && threads=(--threads "$IGLINT_THREADS")
-python3 -I - "$target/release/iglint" "$corpus" "$runs" "$threshold" "$baseline" "${1:-}" "${threads[@]}" <<'PY'
+[[ -n "${IGNITION_LINT_THREADS:-}" ]] && threads=(--threads "$IGNITION_LINT_THREADS")
+python3 -I - "$target/release/ignition-lint" "$corpus" "$runs" "$threshold" "$baseline" "${1:-}" "${threads[@]}" <<'PY'
 import json, subprocess, sys, time
-iglint, corpus, runs, threshold, baseline, mode, *extra = sys.argv[1:]
-cmd = [iglint, "check", "--no-cache", "--exit-zero", "-q", *extra, "."]
+ignition-lint, corpus, runs, threshold, baseline, mode, *extra = sys.argv[1:]
+cmd = [ignition-lint, "check", "--no-cache", "--exit-zero", "-q", *extra, "."]
 
 def once():
     t = time.perf_counter()
@@ -48,9 +48,9 @@ for _ in range(2):
     once()
 times = sorted(once() for _ in range(int(runs)))
 best, median = times[0], times[len(times) // 2]
-print(f"iglint check, medium corpus: min {best * 1000:.1f} ms, median {median * 1000:.1f} ms ({runs} runs)")
+print(f"ignition-lint check, medium corpus: min {best * 1000:.1f} ms, median {median * 1000:.1f} ms ({runs} runs)")
 if mode == "--update":
-    json.dump({"corpus": "medium", "seed": 1, "command": "iglint check --no-cache", "min_seconds": round(best, 4),
+    json.dump({"corpus": "medium", "seed": 1, "command": "ignition-lint check --no-cache", "min_seconds": round(best, 4),
                "median_seconds": round(median, 4)}, open(baseline, "w"), indent=2)
     open(baseline, "a").write("\n")
     print(f"baseline written to {baseline}")

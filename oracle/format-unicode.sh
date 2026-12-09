@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # Records Jython's verdict on string formatting that mixes byte strings and
 # unicode (oracle/format_unicode_cases.py), for SCR112's Unicode checks
-# (crates/iglint_linter/src/rules/script/format_string.rs, test
+# (crates/ignition_lint_linter/src/rules/script/format_string.rs, test
 # `unicode_formatting_matches_jython`).
 #
 # usage: oracle/format-unicode.sh all OUT
 #        oracle/format-unicode.sh sample SEED COUNT OUT
 #
 # The committed replay file
-# crates/iglint_linter/tests/fixtures/format-spec/unicode.tsv is
+# crates/ignition_lint_linter/tests/fixtures/format-spec/unicode.tsv is
 # `python3 oracle/format_unicode_cases.py pick ALL_RESULTS 14 5000` of the
 # results of `all` (16,947 cases, a few seconds).
 # Needs Docker and the inductiveautomation/ignition image (override with
-# IGLINT_ORACLE_IMAGE).
+# IGNITION_LINT_ORACLE_IMAGE).
 set -euo pipefail
-image="${IGLINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
+image="${IGNITION_LINT_ORACLE_IMAGE:-inductiveautomation/ignition:8.3.3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="${@: -1}"
 work="$(mktemp -d)"
-container="iglint-oracle-$$-format-unicode"
+container="ignition-lint-oracle-$$-format-unicode"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$work"

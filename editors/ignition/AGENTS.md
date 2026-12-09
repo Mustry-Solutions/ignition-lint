@@ -39,22 +39,27 @@ cp gradle.properties.template gradle.properties   # once; gradle.properties is n
 ./gradlew spotlessApply                           # before committing Java/Kotlin changes
 ```
 
-- The gateway jar bundles the iglint release archives for Linux x64 and arm64, macOS and
+- The gateway jar bundles the ignition-lint release archives for Linux x64 and arm64, macOS and
   Windows x64 (`bundleLinter` in `gateway/build.gradle.kts`). By default they are downloaded once
   from `github.com/Mustry-Solutions/ignition-lint/releases` into
-  `~/.gradle/caches/ignition-lint/iglint/<ver>` and checked against
-  `gateway/linter/iglint-<ver>.sha256`, a copy of the release's `SHA256SUMS`. A mismatch fails
+  `~/.gradle/caches/ignition-lint/<name>/<ver>` and checked against
+  `gateway/linter/<name>-<ver>.sha256`, a copy of the release's `SHA256SUMS`. A mismatch fails
   the build.
+- `<name>` is the linter's command name (`linterName` in the root build, `ModuleInfo.LINTER_NAME`
+  in the code). It also names the archives, the binary inside them and the suppression comments
+  the Designer writes. Releases up to 0.1.0 were published under the former name `iglint`, so a
+  build that bundles 0.1.0 uses `iglint`; archives from `-PlinterArchiveDir` and later releases
+  use `ignition-lint`. `-PlinterName` overrides it.
 - `-PlinterArchiveDir=<dir>` bundles the archives in `<dir>` instead, checked against the
   `SHA256SUMS` there (the release workflow passes the archives it just built). The gateway then
   unpacks them under `<ver>+<hash of SHA256SUMS>`, or under `-PlinterVersion` when given.
-- To move to a new iglint release: set `iglint` in `gradle/libs.versions.toml`, replace the
-  `.sha256` file with the new release's `SHA256SUMS`, run the tests (the `BundledLinterTest` and
+- To move to a new linter release: set `linter` in `gradle/libs.versions.toml`, replace the
+  `.sha256` file with the new release's `SHA256SUMS` (named `ignition-lint-<ver>.sha256`), run the tests (the `BundledLinterTest` and
   the LintDemo table in `tests/ci/test_lint_api_contract.py` pin the linter's answers), and add a
   `### Changed` changelog entry.
 - At gateway startup the archive for the gateway's platform is extracted into the module's
   transient folder (`data/var/<module id>/bin/<ver>/<platform>/`). The
-  system property `ignition-lint.binary` points the gateway at another iglint executable.
+  system property `ignition-lint.binary` points the gateway at another linter executable.
 
 ## Docker development
 
@@ -119,7 +124,7 @@ Maker-compatible. Perspective is an optional dependency of the Designer scope.
   cached by revision (`check --output-format json` on `projects/<name>`), re-checks after a save
   for projects a Designer asked about in the last 15 minutes (pushes `findings-changed` to
   Designers), lint of unsaved text through `--stdin-filename`, one fix (the finding's own edits)
-  or all safe fixes (`--fix`), and rule docs (`iglint rule <code>`). `linter/` holds the process
+  or all safe fixes (`--fix`), and rule docs (`ignition-lint rule <code>`). `linter/` holds the process
   runner, installer, archive extractor and output parser. `web/LintRoutes` (v83) serves
   `/data/ignition-lint/status` and `/projects/:project/findings` (read permission).
 - `designer/` (D): `LintClient` keeps the saved findings plus overlays for unsaved resources and

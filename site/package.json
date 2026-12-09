@@ -1,9 +1,9 @@
 {
-  "name": "iglint-docs",
+  "name": "ignition-lint-docs",
   "type": "module",
   "version": "0.0.0",
   "private": true,
-  "description": "Documentation site of iglint (Astro Starlight)",
+  "description": "Documentation site of ignition-lint (Astro Starlight)",
   "scripts": {
     "sync": "node scripts/sync-docs.mjs",
     "dev": "npm run sync && astro dev",

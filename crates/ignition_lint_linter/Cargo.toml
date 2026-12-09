@@ -1,0 +1,34 @@
+[package]
+name = "ignition_lint_linter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ignition_lint_text.workspace = true
+ignition_lint_json.workspace = true
+ignition_lint_expression.workspace = true
+ignition_lint_python.workspace = true
+ignition_lint_python_semantic.workspace = true
+ignition_lint_project.workspace = true
+ignition_lint_stubs.workspace = true
+ignore.workspace = true
+regex.workspace = true
+rustc-hash = "2"
+toml.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[features]
+# Test-only rules and analyzer (`ignition_lint_linter::testing`).
+testing = []
+
+[dev-dependencies]
+ignition_lint_linter = { path = ".", features = ["testing"] }
+tempfile.workspace = true

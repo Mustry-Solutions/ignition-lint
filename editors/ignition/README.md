@@ -1,6 +1,6 @@
 # Ignition Lint
 
-Ignition Lint runs the [iglint](../../README.md) linter on the Ignition gateway and shows what it finds in the Designer, where you edit: underlined in the script editors,
+Ignition Lint runs the [ignition-lint](../../README.md) linter on the Ignition gateway and shows what it finds in the Designer, where you edit: underlined in the script editors,
 listed in a Problems panel, counted in the status bar and badged in the Project Browser. Every
 finding takes you to the script, binding, event or component it is about, and the fixes the linter
 can make are one click away. Unsaved edits are linted as you work, so a problem shows up before
@@ -24,7 +24,7 @@ you save it.
   fix as an undoable edit. Fixes the linter marks unsafe are labeled "may change behavior".
   **Fix all**, shown when there are safe fixes, applies only those. Save the project to keep a
   fix.
-- **Suppress.** Right-click a script finding to add `# iglint: ignore[CODE]` to its line.
+- **Suppress.** Right-click a script finding to add `# ignition-lint: ignore[CODE]` to its line.
 - **Rule documentation.** Right-click a finding for the rule's documentation from the bundled
   linter.
 - **Status bar and Project Browser.** The status bar shows the project's error and warning counts
@@ -35,15 +35,16 @@ you save it.
 
 ## Requirements
 
-- Ignition 8.3.3 or newer, or Ignition 2027 with the separate `Ignition-Lint-2027` module (a 2027
-  gateway does not load modules built for 8.x). Ignition 8.1 is not supported.
-- A gateway on Linux (x64 or arm64), macOS or Windows (x64), the platforms iglint ships for. On
-  any other platform the module loads and the Designer reports that the gateway cannot lint.
+- Ignition 8.3.3 or newer on the 8.3 line, or Ignition 2027 with the separate
+  `Ignition-Lint-2027` module.
+- A gateway on Linux (x64 or arm64), macOS or Windows (x64), the platforms ignition-lint ships
+  for. On any other platform the module loads and the Designer reports that the gateway cannot lint.
 - Perspective is optional. Without it, scripts and other resources are still linted and go to
   their own editors.
 
-A release of the module bundles the iglint binaries of the same release. A build from source
-bundles the iglint release pinned in `gradle/libs.versions.toml`. Nothing is downloaded at runtime.
+A release of the module bundles the ignition-lint binaries of the same release. A build from
+source bundles the ignition-lint release pinned in `gradle/libs.versions.toml`. Nothing is
+downloaded at runtime.
 
 ## Installation
 
@@ -72,10 +73,11 @@ or a view to see its findings in place.
 
 ### Configuration
 
-The linter reads `iglint.toml` from the project folder on the gateway and the folders above it:
-`data/projects/<project>/iglint.toml` for one project, `data/iglint.toml` for every project on the
-gateway. It selects rules, sets severities and controls fixes; see the
-[iglint documentation](https://iglint.mustrysolutions.com) for the settings. The file is not a
+The linter reads `ignition-lint.toml` from the project folder on the gateway and the folders
+above it: `data/projects/<project>/ignition-lint.toml` for one project,
+`data/ignition-lint.toml` for every project on the gateway (`iglint.toml`, the former name, is
+read too). It selects rules, sets severities and controls fixes; see the
+[ignition-lint documentation](https://iglint.mustrysolutions.com) for the settings. The file is not a
 project resource, so the Designer does not edit it. Keep it with the project in source control or
 edit it on the gateway. Open Designers pick up a change within a few seconds, and errors in the
 file are shown at the top of the Problems panel.
@@ -88,8 +90,8 @@ scripts never do can say so, and those fixes become safe:
 assume-scripts-do-not-read-workspace-files = true
 ```
 
-To run another iglint build, set the system property `ignition-lint.binary` to its path (for
-example `wrapper.java.additional.N=-Dignition-lint.binary=/opt/iglint/iglint` in
+To run another ignition-lint build, set the system property `ignition-lint.binary` to its path
+(for example `wrapper.java.additional.N=-Dignition-lint.binary=/opt/ignition-lint/ignition-lint` in
 `ignition.conf`).
 
 ### REST API
@@ -124,7 +126,7 @@ curl -s -H "X-Ignition-API-Token: $TOKEN" \
       "column": 8,
       "nodePath": "inventory",
       "fix": { "applicability": "safe", "message": "Remove unused import `os`" },
-      "url": "https://github.com/Mustry-Solutions/iglint/blob/main/docs/rules/SCR102.md"
+      "url": "https://github.com/Mustry-Solutions/ignition-lint/blob/main/docs/rules/SCR102.md"
     }
   ]
 }
@@ -154,7 +156,7 @@ see `AGENTS.md`.
 - **The status bar says "Lint unavailable".** The gateway log has a line starting "The linter is
   not available on this gateway" with the reason: an unsupported platform, or a data folder where
   the bundled executable cannot be unpacked or run (for example mounted `noexec`). Set
-  `ignition-lint.binary` to an iglint executable that can run there.
+  `ignition-lint.binary` to an ignition-lint executable that can run there.
 - **Every Tailwind class is reported as an unknown style class (STYLE001).** The linter checks
   class names against the project's style classes and the gateway's themes; it does not see the
   CSS the Perspective Tailwind module generates. Turn the rule off for those projects:
