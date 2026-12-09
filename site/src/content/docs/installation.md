@@ -3,11 +3,11 @@ title: Installation
 description: Install ignition-lint as a prebuilt binary, with Cargo, as a VS Code extension, or from PyPI.
 ---
 
-ignition-lint is a single executable with no runtime dependencies. Pick whichever channel suits your team; they all install the same binary.
+ignition-lint is a single executable with no runtime dependencies. Use VS Code or Cargo until the first release under the `ignition-lint` name.
 
 ## Prebuilt binaries
 
-Every [GitHub release](https://github.com/Mustry-Solutions/ignition-lint/releases) carries one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
+[GitHub releases under the new name](https://github.com/Mustry-Solutions/ignition-lint/releases) carry one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
 
 | Platform | Archive |
 |---|---|
@@ -16,13 +16,15 @@ Every [GitHub release](https://github.com/Mustry-Solutions/ignition-lint/release
 | macOS, Intel and Apple silicon | `ignition-lint-macos.tar.gz` |
 | Windows x86_64 | `ignition-lint-windows-x64.zip` |
 
-The names carry no version: `https://github.com/Mustry-Solutions/ignition-lint/releases/latest/download/ignition-lint-linux-x64.tar.gz` is always the latest release, and `releases/download/v0.1.0/...` a pinned one.
+Choose a release tag that provides the renamed archives and use that tag for both the archive and its checksums.
 
 The Linux binaries are statically linked and run on any distribution; the Windows binary does not need the Visual C++ runtime. Unpack the archive and put `ignition-lint` (or `ignition-lint.exe`) on your `PATH`. For example, on Linux x86_64:
 
 ```sh
-curl -sSfLO https://github.com/Mustry-Solutions/ignition-lint/releases/latest/download/ignition-lint-linux-x64.tar.gz
-curl -sSfLO https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.1.0/SHA256SUMS
+release=vX.Y.Z
+url="https://github.com/Mustry-Solutions/ignition-lint/releases/download/$release"
+curl -sSfLO "$url/ignition-lint-linux-x64.tar.gz"
+curl -sSfLO "$url/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
 tar -xzf ignition-lint-linux-x64.tar.gz
 sudo install ignition-lint-linux-x64/ignition-lint /usr/local/bin/
@@ -48,13 +50,13 @@ Install [ignition-lint](https://marketplace.visualstudio.com/items?itemName=must
 code --install-extension mustry-solutions.ignition-lint
 ```
 
-The same extension is attached to every GitHub release as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
+Releases under the new name also provide the extension as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
 
 See [Editors](/guides/editors/) for its settings.
 
 ## Python package (pip, uv, pipx)
 
-The [`ignition-lint` package on PyPI](https://pypi.org/project/ignition-lint/) is a wheel that contains only the binary (no Python code), so it fits into an existing Python tool chain or CI image:
+Once Mustry publishes `ignition-lint` to PyPI, the wheel will let you install the binary in a Python environment:
 
 ```sh
 pip install ignition-lint
@@ -65,7 +67,7 @@ pipx install ignition-lint
 
 The package requires Python 3.8 or newer to install. Wheels are built for Linux (x86_64 and aarch64, glibc and musl), macOS (x86_64 and Apple silicon) and Windows (x86_64). On other platforms pip falls back to the source distribution, which needs a Rust toolchain to build.
 
-Pin a version with `pip install ignition-lint==0.1.0`.
+Pin a published version with `pip install ignition-lint==X.Y.Z`.
 
 ## From source
 

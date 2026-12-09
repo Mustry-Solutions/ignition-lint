@@ -13,11 +13,13 @@ description: Run ignition-lint on every commit with pre-commit, as ignition-lint
 
 ## ignition-lint's hooks
 
+Replace `vX.Y.Z` with a tag that contains the renamed hooks or pin a commit from `main` after the rename.
+
 ```yaml
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint
-    rev: v0.1.0
+    rev: vX.Y.Z
     hooks:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
@@ -36,7 +38,7 @@ repos:
         require_serial: true
 ```
 
-With the PyPI wheel, pre-commit can install the prebuilt binary itself:
+Once the renamed package is published to PyPI, pre-commit can install it from a wheel:
 
 ```yaml
 repos:
@@ -46,7 +48,7 @@ repos:
         name: ignition-lint
         entry: ignition-lint check
         language: python
-        additional_dependencies: ["ignition-lint==0.1.0"]
+        additional_dependencies: ["ignition-lint==X.Y.Z"]
         types_or: [json, python]
         require_serial: true
 ```
@@ -64,7 +66,7 @@ To switch from ign-lint's pre-commit hook, keep its id and change only the repos
 ```yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint   # was bw-design-group/ignition-lint
-    rev: v0.1.0
+    rev: vX.Y.Z
     hooks:
       - id: ign-lint
         args: ["--config=rule_config.json", "--ignore-warnings"]   # optional, as before

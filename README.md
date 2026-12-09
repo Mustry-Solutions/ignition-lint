@@ -44,7 +44,9 @@ Benchmarks against ign-lint and how to reproduce them are in
 
 ## Installation
 
-* Prebuilt binaries are attached to every
+Use VS Code or Cargo until the first release under the `ignition-lint` name.
+
+* Prebuilt binaries for the renamed tool will be attached to its
   [GitHub release](https://github.com/Mustry-Solutions/ignition-lint/releases):
   `ignition-lint-linux-x64.tar.gz`, `ignition-lint-linux-arm64.tar.gz` (static, any
   distribution), `ignition-lint-macos.tar.gz` (Intel and Apple silicon) and
@@ -73,7 +75,7 @@ Benchmarks against ign-lint and how to reproduce them are in
   code --install-extension mustry-solutions.ignition-lint
   ```
 
-* The PyPI wheel contains the binary and no Python code:
+* Once ignition-lint is published to PyPI, the wheel installs the binary into a Python environment:
 
   ```sh
   pip install ignition-lint      # or: uv tool install ignition-lint / pipx install ignition-lint
@@ -314,7 +316,7 @@ every platform. Commit it.
 `azure`, `gitlab`, `junit` and `pylint`. `--output-file FILE` writes the
 report to a file.
 
-GitHub Actions, with annotations on the pull request and code scanning:
+The download examples require a release with assets named `ignition-lint-*`. GitHub Actions, with annotations on the pull request and code scanning:
 
 ```yaml
 - name: Install ignition-lint
@@ -356,17 +358,20 @@ ignition-lint:
       codequality: gl-code-quality-report.json
 ```
 
-JUnit XML (`--output-format junit`) works with most other CI systems. The
-examples download the static Linux x86_64 binary of v0.1.0;
-`pip install ignition-lint==0.1.0` does the same in an image with Python.
+JUnit XML (`--output-format junit`) works with most other CI systems. Once
+the renamed package is published to PyPI, an image with Python can install
+it with `pip install ignition-lint`.
 
 ## pre-commit
+
+Replace `vX.Y.Z` with a tag that contains the renamed hooks or pin a commit
+from `main` after the rename.
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint
-    rev: v0.1.0
+    rev: vX.Y.Z
     hooks:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
@@ -380,14 +385,14 @@ configuration, `args` overrides, output and exit status stay as they were:
 ```yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint   # was bw-design-group/ignition-lint
-    rev: v0.1.0
+    rev: vX.Y.Z
     hooks:
       - id: ign-lint
         args: ["--config=rule_config.json", "--ignore-warnings"]   # optional, as before
 ```
 
 These hooks build ignition-lint from source on first use, which needs a Rust
-toolchain. A local hook can use the PyPI wheel instead:
+toolchain. Once the renamed package is published to PyPI, a local hook can use its wheel:
 
 ```yaml
 repos:
@@ -397,7 +402,7 @@ repos:
         name: ignition-lint
         entry: ignition-lint check
         language: python
-        additional_dependencies: ["ignition-lint==0.1.0"]
+        additional_dependencies: ["ignition-lint==X.Y.Z"]
         types_or: [json, python]
         require_serial: true
 ```
