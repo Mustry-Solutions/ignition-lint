@@ -12,7 +12,9 @@ val sdkVersion =
 
 // Ignition 2027 runs on Java 25 and its SDK jars are Java 25 class files.
 java {
-  toolchain { languageVersion.set(JavaLanguageVersion.of(if (ignitionTarget == "2027") 25 else 17)) }
+  toolchain {
+    languageVersion.set(JavaLanguageVersion.of(if (ignitionTarget == "2027") 25 else 17))
+  }
 }
 
 sourceSets.main { java.srcDir(if (ignitionTarget == "8.1") "src/v81/java" else "src/v83/java") }
