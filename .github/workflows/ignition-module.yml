@@ -35,6 +35,17 @@ defaults:
     working-directory: editors/ignition
 
 jobs:
+  probe:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - run: |
+          for a in ignition-common gateway-api designer-api perspective-designer perspective-common; do
+            echo "== $a"; curl -fsS --retry 3 https://nexus.inductiveautomation.com/repository/public/com/inductiveautomation/ignitionsdk/$a/maven-metadata.xml | grep -o '<version>[^<]*' | sed 's/<version>//' | grep -E '^(8\.3|2027)' | tr '\n' ' '; echo
+          done
+          curl -fsS https://nexus.inductiveautomation.com/repository/public/com/inductiveautomation/ignitionsdk/ | grep -o 'href="[^"]*"' | head -80
+        working-directory: .
+
   unit:
     name: build and unit tests
     if: github.event.pull_request.draft != true
