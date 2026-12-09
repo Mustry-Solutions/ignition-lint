@@ -207,9 +207,17 @@ jobs:
   # SM_CODE_SIGNING_CERT_FILE_B64, SM_KEYPAIR_ALIAS) and unsigned otherwise.
   # The repository variable MODULE_ID sets the module id
   # (default org.ignitionlint.IgnitionLint).
+  # One modl per Ignition line: a 2027 gateway faults modules built for 8.x.
   modl:
-    name: Ignition module
+    name: Ignition module (${{ matrix.target }})
     needs: archives
+    strategy:
+      matrix:
+        include:
+          - target: "8.3"
+            suffix: ""
+          - target: "2027"
+            suffix: "-2027"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -217,16 +225,21 @@ jobs:
         working-directory: editors/ignition
     env:
       SIGN: ${{ secrets.SM_API_KEY != '' }}
+      TARGET: ${{ matrix.target }}
+      SUFFIX: ${{ matrix.suffix }}
       MODULE_ID: ${{ vars.MODULE_ID || 'org.ignitionlint.IgnitionLint' }}
     steps:
       - uses: actions/checkout@v5
         with:
           # The module version comes from `git describe --tags`.
           fetch-depth: 0
+      # Gradle runs on 17 (the last listed); the 2027 target compiles with the 25 toolchain.
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: "17"
+          java-version: |
+            25
+            17
           cache: gradle
           cache-dependency-path: |
             editors/ignition/**/*.gradle.kts
@@ -266,7 +279,9 @@ jobs:
           SM_KEYPAIR_ALIAS: ${{ secrets.SM_KEYPAIR_ALIAS }}
           PKCS11_CONFIG: ${{ steps.digicert.outputs.PKCS11_CONFIG }}
         run: |
-          args=(-PmoduleId="$MODULE_ID" -PlinterArchiveDir="$RUNNER_TEMP/archives")
+          args=(-PmoduleId="$MODULE_ID" -PignitionTarget="$TARGET"
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_25_X64
+            -PlinterArchiveDir="$RUNNER_TEMP/archives")
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             args+=(-PlinterVersion="${GITHUB_REF_NAME#v}")
           fi
@@ -300,13 +315,13 @@ jobs:
           if [[ "$SIGN" == true ]]; then
             unzip -l build/Ignition-Lint.modl | grep -q certificates.p7b || {
               echo "build/Ignition-Lint.modl is not signed"; exit 1; }
-            cp build/Ignition-Lint.modl "dist/Ignition-Lint-$version.modl"
+            cp build/Ignition-Lint.modl "dist/Ignition-Lint$SUFFIX-$version.modl"
           else
-            cp build/Ignition-Lint.unsigned.modl "dist/Ignition-Lint-$version.unsigned.modl"
+            cp build/Ignition-Lint.unsigned.modl "dist/Ignition-Lint$SUFFIX-$version.unsigned.modl"
           fi
       - uses: actions/upload-artifact@v6
         with:
-          name: modl
+          name: modl${{ matrix.suffix }}
           path: editors/ignition/dist/*.modl
           if-no-files-found: error
           retention-days: 7
@@ -323,7 +338,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
-          pattern: "{archives,vscode,modl}"
+          pattern: "{archives,vscode,modl*}"
           path: dist
           merge-multiple: true
       # The wheels go to PyPI only, not to the release.

@@ -3,11 +3,15 @@ ignition = "8.1.44"
 # 8.3 SDK. Subprojects declare SDK coordinates as strings on `sdkVersion` so -PignitionTarget can
 # swap them; this is the 8.3 value. The Designer navigation compiles against Perspective's
 # designer jar of the same release.
-ignition-sdk = "8.3.9"
+# The oldest 8.3 release the module supports: compiling against it keeps newer APIs out.
+ignition-sdk = "8.3.3"
+# The Ignition 2027 SDK for -PignitionTarget=2027 (Java 25).
+ignition-sdk2027 = "2027.2.0-beta3"
 modl-plugin = "0.5.0"
 slf4j = "2.0.9"
 junit = "5.10.2"
-mockito = "5.11.0"
+# 5.20 is the first Mockito whose Byte Buddy supports Java 25 (the 2027 target).
+mockito = "5.20.0"
 # The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
 # against gateway/linter/iglint-<version>.sha256.
 iglint = "0.1.0"
