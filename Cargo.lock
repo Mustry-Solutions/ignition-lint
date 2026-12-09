@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "ignition-lint"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_bench_gen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_linter",
  "ignition_lint_text",
@@ -616,21 +616,21 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_expression"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_text",
 ]
 
 [[package]]
 name = "ignition_lint_json"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_text",
 ]
 
 [[package]]
 name = "ignition_lint_linter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_expression",
  "ignition_lint_json",
@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_project"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_expression",
  "ignition_lint_json",
@@ -670,14 +670,14 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_python"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_text",
 ]
 
 [[package]]
 name = "ignition_lint_python_semantic"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ignition_lint_python",
  "ignition_lint_stubs",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -704,11 +704,11 @@ dependencies = [
 
 [[package]]
 name = "ignition_lint_stubs"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ignition_lint_text"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "ignore"

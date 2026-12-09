@@ -3,7 +3,7 @@ title: Installation
 description: Install ignition-lint as a prebuilt binary, with Cargo, as a VS Code extension, or from PyPI.
 ---
 
-ignition-lint is a single executable with no runtime dependencies. Use VS Code or Cargo until the first release under the `ignition-lint` name.
+ignition-lint is a single executable with no runtime dependencies.
 
 ## Prebuilt binaries
 
