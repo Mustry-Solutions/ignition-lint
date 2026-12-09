@@ -9,7 +9,7 @@ ignition-sdk = "8.3.3"
 ignition-sdk2027 = "2027.2.0-beta3"
 modl-plugin = "0.5.0"
 slf4j = "2.0.9"
-junit = "5.10.2"
+junit = "5.13.4"
 # 5.20 is the first Mockito whose Byte Buddy supports Java 25 (the 2027 target).
 mockito = "5.20.0"
 # The linter the gateway runs: release archives from github.com/Mustry-Solutions/ignition-lint, checked
@@ -19,6 +19,8 @@ iglint = "0.1.0"
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+# Declared so Gradle runs the launcher of the BOM's JUnit Platform, not its own older one.
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 mockito-junit-jupiter = { module = "org.mockito:mockito-junit-jupiter", version.ref = "mockito" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }

@@ -4,8 +4,12 @@
 # Stock IA image, IGNITION_IMAGE_TAG (the workflow's lane: 8.3.3, the newest 8.3 or 2027) or the
 # base compose's 8.3.9. The workflow signs the modl with a throwaway self-signed cert and
 # ACCEPT_MODULE_CERTS / ACCEPT_MODULE_LICENSES trust it at first boot. Before 8.3.8 those match
-# lowercase module ids only, so the 8.3.3 lane builds the module with a lowercase id. The seed
-# backup is an 8.3.9 backup; 8.3.3 and 2027 gateways restore it too.
+# lowercase module ids only, so the 8.3.3 lane builds the module with a lowercase id.
+#
+# The seed backup is stamped 8.3.3 so that every lane can restore it (a gateway refuses a backup
+# from a newer version), and it holds no ignition.conf: one from a newer release uses Java
+# Service Wrapper syntax the 8.3.3 wrapper ignores, and the gateway then stops on a wrapper
+# license error. Edit it as an 8.3.3 backup.
 #
 # The gateway restores backups/gateway.gwbk on first boot. The backup holds the admin user
 # (admin / password), the "Ignition Lint CI" security level in the gateway's read permissions and

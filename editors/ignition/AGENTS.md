@@ -15,12 +15,14 @@ file covers the module only.
 
 ### Decisions
 
-- **8.3 only.** The linter reads 8.3 project folders and the module uses the 8.3 RPC, push and
-  resource APIs, so `requiredIgnitionVersion` is 8.3.8 and CI runs the 8.3 lane only. The seam is
-  in place: `src/v81/java` in `common`, `gateway` and `designer` holds only a `package-info.java`,
-  and the 8.1 target does not compile.
-- **Stock image for the CI lane.** `docker-compose.ci-83.yaml` uses
-  `inductiveautomation/ignition:8.3.9`.
+- **8.3.3 and newer, and 2027.** The linter reads 8.3 project folders and the module uses the 8.3
+  RPC, push and resource APIs. The 8.3 target compiles against the 8.3.3 SDK and requires 8.3.3.
+  `-PignitionTarget=2027` builds the separate Ignition 2027 modl (2027 SDK, Java 25, requires
+  2027.2.0): a 2027 gateway faults modules built for 8.x. Both targets use `src/v83/java`. The 8.1
+  seam is in place: `src/v81/java` in `common`, `gateway` and `designer` holds only a
+  `package-info.java`, and the 8.1 target does not compile.
+- **Stock images for the CI lanes.** `docker-compose.ci-83.yaml` takes the image tag from
+  `IGNITION_IMAGE_TAG`; the workflow runs 8.3.3, the newest 8.3 and 2027.
 - **The CI overlay restores the seed backup** (`-r /restore.gwbk`) and replaces the base compose's
   environment without `GATEWAY_ADMIN_*`. With those set, the image commissions the restored
   gateway again and resets its read permissions, and the contract tests' token is refused.
@@ -72,7 +74,8 @@ docker compose restart gateway                # after each ./gradlew build
   and test fixtures.
 - After a change under `designer/` or `common/`, relaunch the Designer as well: an open Designer
   reconnects to the restarted gateway but keeps the Designer code it launched with.
-- `docker/backups/gateway.gwbk` is a freshly commissioned 8.3.9 gateway (no projects) plus the
+- `docker/backups/gateway.gwbk` is a freshly commissioned gateway stamped 8.3.3, without
+  `ignition.conf` (see `docker-compose.ci-83.yaml`; no projects), plus the
   "Ignition Lint CI" security level in the gateway's read permissions and the `ci` API token
   (`tests/ci/conftest.py` holds its value). Only the CI overlay restores it.
 

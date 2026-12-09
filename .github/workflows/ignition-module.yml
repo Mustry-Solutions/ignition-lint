@@ -101,6 +101,11 @@ jobs:
           - image: 2027.2.0-beta3
             target: "2027"
             module_id: org.ignitionlint.IgnitionLint
+            # Advisory until the bundled linter knows the settings Ignition 2027
+            # writes on every gateway (#16): until then its closed-world fixes
+            # report unsafe there.
+            advisory: true
+    continue-on-error: ${{ matrix.advisory == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
