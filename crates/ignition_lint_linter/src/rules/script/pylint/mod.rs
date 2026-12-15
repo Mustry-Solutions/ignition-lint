@@ -461,6 +461,8 @@ const NATIVE_EQUIVALENTS: &[(&str, &[&str])] = &[
     ("W0640", &["SCR120"]),
     ("W0604", &["SCR121"]),
     ("C0303", &["SCR124"]),
+    ("W0311", &["SCR125"]),
+    ("W0212", &["SCR308"]),
 ];
 
 /// The pylint message id (`E0602`) and text of an SCR900 finding.
@@ -474,18 +476,22 @@ pub fn message_id(diagnostic: &Diagnostic) -> Option<(&str, &str)> {
     Some((id, text))
 }
 
-/// The name a pylint message is about: the first `'...'`, or the module
-/// of `Unused import x`.
+/// The name a pylint message is about: the first `'...'`, the module of
+/// `Unused import x`, or the member of `Access to a protected member _x of
+/// a client class` (the ranges of `a._b` and `a._b._c` overlap).
 fn subject(id: &str, text: &str) -> Option<String> {
     if let Some(name) = quoted(text) {
         return Some(name.to_owned());
     }
-    if id == "W0611" {
-        let rest = text.strip_prefix("Unused ")?;
-        let rest = rest.strip_prefix("import ").unwrap_or(rest);
-        return rest.split_whitespace().next().map(str::to_owned);
-    }
-    None
+    let rest = match id {
+        "W0611" => {
+            let rest = text.strip_prefix("Unused ")?;
+            rest.strip_prefix("import ").unwrap_or(rest)
+        }
+        "W0212" => text.strip_prefix("Access to a protected member ")?,
+        _ => return None,
+    };
+    rest.split_whitespace().next().map(str::to_owned)
 }
 
 /// Drops pylint findings that a native rule also reports: same file,

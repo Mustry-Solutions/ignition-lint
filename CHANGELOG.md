@@ -13,7 +13,8 @@ from 0.1.0 on.
   indented with another character than the project's (option `style`:
   `"tab"`, the default, or `"space"`). Jython reads a tab as moving to the
   next multiple of 8 columns, so mixed indentation can nest code differently
-  from what an editor shows.
+  from what an editor shows. `SCR900` drops pylint's `W0311` on the same
+  line.
 - `SCR207` `perspective-call-off-session-thread` (warning, default on): a
   `system.perspective.*` call without `sessionId`, or `getProjectInfo`, in a
   function passed to `system.util.invokeAsynchronous` (and the functions of
@@ -24,7 +25,7 @@ from 0.1.0 on.
   uses a `_private` name of another project library module
   (`shop.orders.repo._insert(x)`), resolved against the project library.
   Option `allow` lists module paths (globs such as `tests.*`) whose scripts
-  may.
+  may. `SCR900` drops pylint's `W0212` about the same name.
 - `STYLE004` `unsupported-style-property` (warning, default on): a style
   class property Perspective leaves out of the compiled class (any key
   outside the 68 it writes, such as `width`, `display` or `--accent`), in
