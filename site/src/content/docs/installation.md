@@ -16,12 +16,12 @@ ignition-lint is a single executable with no runtime dependencies.
 | macOS, Intel and Apple silicon | `ignition-lint-macos.tar.gz` |
 | Windows x86_64 | `ignition-lint-windows-x64.zip` |
 
-Choose a release tag that provides the renamed archives and use that tag for both the archive and its checksums.
+Use the same release tag for the archive and its checksums.
 
 The Linux binaries are statically linked and run on any distribution; the Windows binary does not need the Visual C++ runtime. Unpack the archive and put `ignition-lint` (or `ignition-lint.exe`) on your `PATH`. For example, on Linux x86_64:
 
 ```sh
-release=vX.Y.Z
+release=v0.2.0
 url="https://github.com/Mustry-Solutions/ignition-lint/releases/download/$release"
 curl -sSfLO "$url/ignition-lint-linux-x64.tar.gz"
 curl -sSfLO "$url/SHA256SUMS"
@@ -48,7 +48,7 @@ With Rust 1.90 or newer:
 cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint
 ```
 
-Cargo builds the latest commit of the `main` branch. Use `--tag` to select a release that contains the renamed crate.
+Cargo builds the latest commit of the `main` branch. Add `--tag v0.2.0` to build a release instead.
 
 ## VS Code extension
 
