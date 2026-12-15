@@ -59,6 +59,15 @@ export default defineConfig({
 				'A fast, precise linter for Ignition 8.3 projects: Perspective views, Jython 2.7 scripts, expressions and gateway resources.',
 			logo: { src: './src/assets/mustry-mark.svg', alt: 'Mustry Solutions' },
 			favicon: '/favicon.svg',
+			// Link previews (Slack, LinkedIn, ...). The card is copied from
+			// docs/assets by scripts/sync-docs.mjs; previews need an absolute URL.
+			head: [
+				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('social-preview.png', SITE_URL).href } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'ignition-lint: a fast linter for Ignition 8.3 projects' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: new URL('social-preview.png', SITE_URL).href } },
+			],
 			customCss: ['./src/styles/mustry.css'],
 			social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
 			editLink: { baseUrl: `${REPO_URL}/edit/${REPO_BRANCH}/site/` },
