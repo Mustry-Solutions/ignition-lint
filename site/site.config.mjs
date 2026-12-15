@@ -4,7 +4,7 @@
 // IGNITION_LINT_DOCS_URL to build for another address; a URL with a path (for
 // example https://mustry-solutions.github.io/ignition-lint/) also sets the base path
 // that every page and link is served under.
-export const SITE_URL = process.env.IGNITION_LINT_DOCS_URL ?? 'https://iglint.mustrysolutions.com/';
+export const SITE_URL = process.env.IGNITION_LINT_DOCS_URL ?? 'https://ignition-lint.mustrysolutions.com/';
 
 /** Base path derived from SITE_URL: `/` or `/ignition-lint/`. */
 export const BASE = new URL(SITE_URL).pathname.replace(/\/?$/, '/');

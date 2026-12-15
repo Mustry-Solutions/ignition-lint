@@ -1,6 +1,6 @@
 # pre-commit hooks. `language: python` installs this repository with pip,
 # which builds the `ignition-lint` binary with maturin (needs a Rust toolchain on
-# first use). https://iglint.mustrysolutions.com/guides/pre-commit/ shows a hook
+# first use). https://ignition-lint.mustrysolutions.com/guides/pre-commit/ shows a hook
 # that runs an installed binary instead.
 - id: ignition-lint
   name: ignition-lint

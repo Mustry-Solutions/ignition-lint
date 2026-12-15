@@ -221,7 +221,7 @@ before the first release; all of it is part of 0.1.0.
   pre-commit pages install the binaries attached to the GitHub release
   (the CI examples download the pinned v0.1.0 Linux binary); the PyPI
   wheel is described as planned, not published; the documentation site is
-  published at https://iglint.mustrysolutions.com/. The release workflow
+  published at https://ignition-lint.mustrysolutions.com/. The release workflow
   publishes to PyPI only when the repository variable `PYPI_PUBLISH` is
   `true`.
 - Release files: one archive per platform without a version in its name

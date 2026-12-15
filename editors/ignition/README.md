@@ -78,7 +78,7 @@ The linter reads `ignition-lint.toml` from the project folder on the gateway and
 above it: `data/projects/<project>/ignition-lint.toml` for one project,
 `data/ignition-lint.toml` for every project on the gateway (`iglint.toml`, the former name, is
 read too). It selects rules, sets severities and controls fixes; see the
-[ignition-lint documentation](https://iglint.mustrysolutions.com) for the settings. The file is not a
+[ignition-lint documentation](https://ignition-lint.mustrysolutions.com) for the settings. The file is not a
 project resource, so the Designer does not edit it. Keep it with the project in source control or
 edit it on the gateway. Open Designers pick up a change within a few seconds, and errors in the
 file are shown at the top of the Problems panel.

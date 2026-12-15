@@ -12,13 +12,13 @@
   <a href="https://github.com/Mustry-Solutions/ignition-lint/releases/latest"><img src="https://img.shields.io/github/v/release/Mustry-Solutions/ignition-lint" alt="Latest release"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC" alt="VS Code Marketplace"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
-  <a href="https://iglint.mustrysolutions.com/"><img src="https://img.shields.io/badge/docs-iglint.mustrysolutions.com-blue" alt="Documentation"></a>
+  <a href="https://ignition-lint.mustrysolutions.com/"><img src="https://img.shields.io/badge/docs-ignition--lint.mustrysolutions.com-blue" alt="Documentation"></a>
 </p>
 
 <p>
-  <a href="https://iglint.mustrysolutions.com/">Documentation</a> ·
+  <a href="https://ignition-lint.mustrysolutions.com/">Documentation</a> ·
   <a href="#installation">Installation</a> ·
-  <a href="https://iglint.mustrysolutions.com/reference/rules/">Rules</a> ·
+  <a href="https://ignition-lint.mustrysolutions.com/reference/rules/">Rules</a> ·
   <a href="https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint">VS Code extension</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -64,7 +64,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
   for Ignition 2027. See [editors/ignition](editors/ignition/README.md).
 
 A PyPI package is planned. See the
-[installation page](https://iglint.mustrysolutions.com/installation/) for
+[installation page](https://ignition-lint.mustrysolutions.com/installation/) for
 checksums, signatures and builds from source.
 
 ## Quick start
@@ -81,7 +81,7 @@ ignition-lint rule SCR101          # explain a rule
 
 It exits with `1` when a finding reaches the `--error-on` level (default
 `warning`), and `2` on usage, configuration or internal errors. See the
-[CLI reference](https://iglint.mustrysolutions.com/reference/cli/).
+[CLI reference](https://ignition-lint.mustrysolutions.com/reference/cli/).
 
 ## Why
 
@@ -111,8 +111,8 @@ exclude = ["projects/Sandbox/**"]      # never lint these paths
 minimum-interval = 5000
 ```
 
-See the [configuration guide](https://iglint.mustrysolutions.com/guides/configuration/)
-and the [reference](https://iglint.mustrysolutions.com/reference/configuration/).
+See the [configuration guide](https://ignition-lint.mustrysolutions.com/guides/configuration/)
+and the [reference](https://ignition-lint.mustrysolutions.com/reference/configuration/).
 
 ## Output formats and CI
 
@@ -129,7 +129,7 @@ In GitHub Actions, with annotations on the pull request:
 - run: ignition-lint check --output-format github
 ```
 
-The [CI guide](https://iglint.mustrysolutions.com/guides/ci/) covers SARIF
+The [CI guide](https://ignition-lint.mustrysolutions.com/guides/ci/) covers SARIF
 code scanning, GitLab Code Quality, Azure DevOps, JUnit and caching.
 
 ## pre-commit
@@ -145,7 +145,7 @@ repos:
 
 The hook builds from source on first use, which needs a Rust toolchain.
 A drop-in `ign-lint` hook replaces ign-lint's own. See the
-[pre-commit guide](https://iglint.mustrysolutions.com/guides/pre-commit/).
+[pre-commit guide](https://ignition-lint.mustrysolutions.com/guides/pre-commit/).
 
 ## Migrating from ign-lint
 
@@ -162,7 +162,7 @@ ignition-lint has an equivalent for every ign-lint rule.
 > `ignition-lint migrate`, then `ignition-lint baseline`, and gate on
 > `ignition-lint check`: only new findings fail.
 
-See the [migration guide](https://iglint.mustrysolutions.com/guides/migrating-from-ign-lint/)
+See the [migration guide](https://ignition-lint.mustrysolutions.com/guides/migrating-from-ign-lint/)
 and the [differences from ign-lint](docs/compat/ign-lint-differences.md).
 
 ## Adopting on an existing project
@@ -177,7 +177,7 @@ ignition-lint check                    # known findings are hidden; new ones fai
 ignition-lint check --prune-baseline   # drop entries whose findings were fixed
 ```
 
-See the [baseline guide](https://iglint.mustrysolutions.com/guides/baseline/).
+See the [baseline guide](https://ignition-lint.mustrysolutions.com/guides/baseline/).
 
 ### Suppressing findings
 
@@ -190,14 +190,14 @@ value = legacy_global  # ignition-lint: ignore[SCR101]
 
 JSON resources such as `view.json` have no comments: use `exclude`,
 `[[overrides]]` or the baseline. See
-[suppressing findings](https://iglint.mustrysolutions.com/guides/suppressions/).
+[suppressing findings](https://ignition-lint.mustrysolutions.com/guides/suppressions/).
 
 ## Editors
 
 `ignition-lint server` is a language server: findings while you type, quick
 fixes and rule documentation on hover. The [VS Code extension](editors/vscode)
 runs it; other editors start it directly. See the
-[editors guide](https://iglint.mustrysolutions.com/guides/editors/).
+[editors guide](https://ignition-lint.mustrysolutions.com/guides/editors/).
 
 ## Rules
 

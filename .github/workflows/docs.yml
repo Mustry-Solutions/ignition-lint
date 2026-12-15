@@ -1,7 +1,7 @@
 name: Docs
 
 # Builds the documentation site (site/) and deploys it to GitHub Pages at
-# https://iglint.mustrysolutions.com/, on every push to main that changes the
+# https://ignition-lint.mustrysolutions.com/, on every push to main that changes the
 # site or the documents it copies, and when started by hand. The repository's
 # Pages settings use "GitHub Actions" as the source and hold the custom
 # domain; the site's address is set in site/site.config.mjs (SITE_URL).

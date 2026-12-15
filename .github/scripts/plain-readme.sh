@@ -14,7 +14,7 @@ out=$(awk '
   header && /^<\/div>$/         { header = 0; skip_blank = 1; next }
   header && /^<p>[^<].*<\/p>$/  {
     line = $0; gsub(/<\/?p>/, "", line); print line; print ""
-    print "Documentation: <https://iglint.mustrysolutions.com/>"; print ""
+    print "Documentation: <https://ignition-lint.mustrysolutions.com/>"; print ""
     desc = 1; next
   }
   header                        { next }
