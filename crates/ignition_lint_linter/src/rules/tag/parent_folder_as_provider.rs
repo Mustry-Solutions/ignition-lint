@@ -4,6 +4,7 @@ use ignition_lint_expression::{Reference, TagPath};
 use ignition_lint_project::ExpressionKind;
 use ignition_lint_project::model::ModelData;
 use ignition_lint_project::script::Owner;
+use ignition_lint_project::tags::{Tag, TagFolder};
 use ignition_lint_project::{EmbeddedExpression, FileId};
 use ignition_lint_text::{TextEdit, TextRange, TextSize};
 
@@ -11,6 +12,7 @@ use crate::checker::Checker;
 use crate::diagnostic::{Fix, Severity};
 use crate::registry::{Category, FixAvailability, FixSafety, RuleMeta};
 use crate::rule::{ExpressionRule, Hook, Phase, RuleImpl};
+use crate::rules::tag::udt_member;
 
 pub static META: RuleMeta = RuleMeta {
     code: "TAG008",
@@ -34,16 +36,23 @@ tag) followed by `..`: `{[.]../X}`. Verified on Ignition 8.3.3 and
 8.3.11, for an expression tag in a plain folder and for a member of a
 UDT definition.
 
-A provider cannot be named `..` in an 8.3 gateway configuration (the
-provider's name is the name of its resource directory), so the reference
-never resolves.
+Only tags that evaluate their expression are checked: tags with
+`valueSource` `expr`. A UDT member, or a member override in a UDT
+instance, that does not set `valueSource` takes it from the UDT
+definitions (the instance's definition, its parent definitions and the
+definitions of the nested instances the member lies in); it is checked
+when they set `expr`. It is not checked when no definition sets it, they
+disagree, a definition is missing or defined in more than one collection
+of the gateway, the value is not a string, or the definitions form a cycle
+or nest deeper than 32. A tag outside UDTs that does not set
+`valueSource` is not checked either. Nothing is reported when the
+workspace configures a tag provider named `..`.
 
 Not checked, because only expression tags were verified: derived tag
 expressions, tag and alarm properties bound to an expression, `tag("...")`
-calls, Perspective bindings and script paths. A tag whose `valueSource`
-is set to something other than `expr` does not evaluate its expression
-and is not checked either. `unknown-tag-path` (`TAG003`) does not report
-`[..]` paths, so the two rules never report the same reference.
+calls, Perspective bindings and script paths. `unknown-tag-path`
+(`TAG003`) does not report `[..]` paths, so the two rules never report
+the same reference.
 
 ## Why is this bad?
 
@@ -68,17 +77,21 @@ Use instead:
 
 Unsafe, because it changes what the tag reads (from `Bad_NotFound` to the
 value of the tag one folder up, which is what the reference most likely
-meant): replaces `[..]` (and a `/` right after it) with `[.]../`. It is
-not offered when the path names no tag after `[..]` or goes further up
-with `..` (`{[..]../X}`), where the intended folder is unclear, or when
-the JSON string escapes a character of the replaced text.
+meant): replaces `[..]`, or `[..]/`, with `[.]../`, so `{[..]X}` and
+`{[..]/X}` become `{[.]../X}`, the form verified on the gateway. It is
+offered only when the path's first name follows directly. Not when the
+path names no tag after `[..]`, goes further up with `..`
+(`{[..]../X}`, where the intended folder is unclear), uses another
+separator (`{[..]\X}`, `{[..]//X}`, whose rewritten forms were not
+verified), or when the JSON string escapes a character of the replaced
+text.
 "#,
     ..RuleMeta::DEFAULT
 };
 
 pub static RULE: RuleImpl = RuleImpl {
     meta: &META,
-    phase: Phase::Local,
+    phase: Phase::Project,
     hooks: &[Hook::Expression(&ParentFolderAsProvider)],
     options: None,
 };
@@ -97,10 +110,12 @@ impl ExpressionRule for ParentFolderAsProvider {
             return;
         };
         let tag = folder.tag(id);
-        // A tag with another value source does not evaluate its expression.
-        if tag
-            .value_source
-            .is_some_and(|s| !s.eq_ignore_ascii_case("expr"))
+        if !evaluates_expression(cx, folder, tag) {
+            return;
+        }
+        if cx
+            .index()
+            .is_some_and(|index| index.tag_providers().any(|p| p == ".."))
         {
             return;
         }
@@ -129,9 +144,29 @@ impl ExpressionRule for ParentFolderAsProvider {
     }
 }
 
-/// Replaces `[..]` (and a `/` right after it) with `[.]../`, when the path
-/// names a tag below the folder and the replaced text is written in the
-/// file as it is decoded.
+/// Whether the tag's value source is `expr`: its own `valueSource`, or for
+/// a UDT member that does not set one, the one the definitions agree on.
+/// False when that cannot be decided.
+fn evaluates_expression(cx: &Checker<'_, '_>, folder: &TagFolder<'_>, tag: &Tag<'_>) -> bool {
+    let is_expr = |s: &str| s.eq_ignore_ascii_case("expr");
+    if let Some(own) = tag.value.get("valueSource") {
+        return own.as_str().is_some_and(is_expr);
+    }
+    let (Some(index), Some(resource)) = (cx.index(), cx.resource().map(|r| r.id)) else {
+        return false;
+    };
+    let Some((type_id, member)) = udt_member(folder, tag) else {
+        return false;
+    };
+    index
+        .udt_member_value_source(resource, folder.provider, type_id, member)
+        .flatten()
+        .is_some_and(|s| is_expr(&s))
+}
+
+/// Replaces `[..]`, or `[..]/`, with `[.]../`, when the path's first name
+/// follows directly, it is not `..`, and the replaced text is written in
+/// the file as it is decoded.
 fn fix(
     cx: &Checker<'_, '_>,
     file: FileId,
@@ -139,7 +174,8 @@ fn fix(
     path: &TagPath,
     brackets: TextRange,
 ) -> Option<Fix> {
-    if path.components.first().is_none_or(|c| c.text == "..") {
+    let first = path.components.first()?;
+    if first.text == ".." {
         return None;
     }
     let after = (brackets.end() - path.range.start()).to_usize();
@@ -148,6 +184,11 @@ fn fix(
     } else {
         brackets.end()
     };
+    // Anything else between `]` and the name (`\`, a second `/`, a line
+    // break) would give a form the gateway check did not cover.
+    if end != first.range.start() {
+        return None;
+    }
     let replaced = TextRange::new(brackets.start(), end);
     let decoded = replaced.get(e.text())?;
     let in_file = e.file_range(replaced);
@@ -237,6 +278,73 @@ mod tests {
         assert_eq!(flagged(&d), vec!["[..]", "[..]"]);
     }
 
+    /// `Base` sets the value source of its members; `Motor` inherits them;
+    /// `Line` holds a `Motor` as `M`; `Mixed` overrides `M/Read`'s value
+    /// source in its nested instance, so the definitions disagree.
+    const UDTS: &str = r#"[
+        {"name": "Base", "tagType": "UdtType", "tags": [
+            {"name": "Speed", "tagType": "AtomicTag", "valueSource": "memory"},
+            {"name": "Calc", "tagType": "AtomicTag", "valueSource": "expr", "expression": "0"},
+            {"name": "Read", "tagType": "AtomicTag", "valueSource": "opc"},
+            {"name": "Unset", "tagType": "AtomicTag"},
+            {"name": "Bound", "tagType": "AtomicTag", "valueSource": {"bindType": "parameter", "binding": "{S}"}}]},
+        {"name": "Motor", "tagType": "UdtType", "typeId": "Base", "tags": []},
+        {"name": "Line", "tagType": "UdtType", "tags": [
+            {"name": "M", "tagType": "UdtInstance", "typeId": "Motor"}]},
+        {"name": "Mixed", "tagType": "UdtType", "tags": [
+            {"name": "M", "tagType": "UdtInstance", "typeId": "Motor", "tags": [
+                {"name": "Read", "valueSource": "expr"}]}]}]"#;
+
+    fn override_member(instance: &str, type_id: &str, path: &[&str]) -> String {
+        let mut tag = format!(
+            r#"{{"name": "{}", "expression": "{{[..]Speed}}"}}"#,
+            path[path.len() - 1]
+        );
+        for name in path[..path.len() - 1].iter().rev() {
+            tag = format!(r#"{{"name": "{name}", "tags": [{tag}]}}"#);
+        }
+        format!(
+            r#"{{"name": "{instance}", "tagType": "UdtInstance", "typeId": "{type_id}", "tags": [{tag}]}}"#
+        )
+    }
+
+    #[test]
+    fn overrides_take_the_value_source_from_the_definitions() {
+        let instances = [
+            override_member("Expr", "Motor", &["Calc"]),
+            override_member("Nested", "Line", &["M", "Calc"]),
+            override_member("Named", "[default]_types_/Motor", &["Calc"]),
+            // The expression of these never runs, or may not.
+            override_member("Opc", "Motor", &["Read"]),
+            override_member("Memory", "Motor", &["Speed"]),
+            override_member("Unset", "Motor", &["Unset"]),
+            override_member("Bound", "Motor", &["Bound"]),
+            override_member("Disagree", "Mixed", &["M", "Read"]),
+            override_member("NoType", "Missing", &["Calc"]),
+            override_member("Placeholder", "{T}", &["Calc"]),
+        ];
+        let f = tags(
+            udts(gateway(), UDTS),
+            &format!(
+                "[{}]",
+                // A tag outside UDTs without a value source is a memory
+                // tag by default; not decided here, so not reported.
+                r#"{"name": "Plain", "tagType": "AtomicTag", "expression": "{[..]Speed}"}"#
+            ),
+            &format!("[{}]", instances.join(",")),
+        );
+        let d = f.lint(&["TAG008"]);
+        let paths: Vec<_> = d.iter().filter_map(|d| d.node_path.as_deref()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                "[default]Expr/Calc.expression",
+                "[default]Nested/M/Calc.expression",
+                "[default]Named/Calc.expression",
+            ]
+        );
+    }
+
     #[test]
     fn not_reported() {
         let f = tags(
@@ -276,7 +384,7 @@ mod tests {
             gateway(),
             &folder(&[expression_tag(
                 "A",
-                "{[..]Speed} + {[..]/Speed} + {[..]//Speed} + {[..]Sub/Speed.Quality}",
+                "{[..]Speed} + {[..]/Speed} + {[..]Sub/Speed.Quality}",
             )]),
             "[]",
         );
@@ -290,9 +398,7 @@ mod tests {
         assert!(!safe.fixed.iter().any(|f| f.changed()));
         let fixed = f.fixed(&[("TAG008", "")], true, &path);
         assert!(
-            fixed.contains(
-                r#""{[.]../Speed} + {[.]../Speed} + {[.]..//Speed} + {[.]../Sub/Speed.Quality}""#
-            ),
+            fixed.contains(r#""{[.]../Speed} + {[.]../Speed} + {[.]../Sub/Speed.Quality}""#),
             "{fixed}"
         );
         let mut original = std::fs::read_to_string(&path).expect("read");
@@ -308,12 +414,17 @@ mod tests {
             gateway(),
             &folder(&[
                 expression_tag("A", "{[..]../Speed} + {[..]} + {[..].Quality}"),
+                // Forms whose rewritten version was not verified.
+                expression_tag("C", "{[..]\\Speed} + {[..]//Speed} + {[..]/\tSpeed}"),
                 r#"{"name": "B", "tagType": "AtomicTag", "valueSource": "expr", "expression": "{[\u002e.]Speed}"}"#.to_owned(),
             ]),
             "[]",
         );
         let d = f.lint(&["TAG008"]);
-        assert_eq!(flagged(&d), vec!["[..]", "[..]", "[..]", "[\\u002e.]"]);
+        assert_eq!(
+            flagged(&d),
+            vec!["[..]", "[..]", "[..]", "[..]", "[..]", "[..]", "[\\u002e.]"]
+        );
         assert!(d.iter().all(|d| d.fix.is_none()));
     }
 }

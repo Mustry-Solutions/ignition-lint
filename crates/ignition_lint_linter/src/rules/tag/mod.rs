@@ -11,6 +11,47 @@ pub mod unknown_udt_type;
 
 pub(crate) use ignition_lint_project::tags::definition_path;
 
+use ignition_lint_project::tags::{Tag, TagFolder, TagType};
+
+/// For a tag that is a UDT member and takes properties it does not set from
+/// the UDT definitions: the definition (`typeId`) and the member's path in
+/// it. For a member of a definition, its definition; for a member override
+/// in an instance, the outermost instance's definition. `None` when the tag
+/// is in no instance or definition, or the type id is empty or has a
+/// placeholder.
+pub(crate) fn udt_member<'t>(
+    folder: &'t TagFolder<'t>,
+    tag: &'t Tag<'t>,
+) -> Option<(&'t str, &'t str)> {
+    let mut owner = None;
+    let mut at = tag.parent;
+    while let Some(id) = at {
+        let t = folder.tag(id);
+        match t.tag_type {
+            TagType::UdtType => {
+                owner = Some(t);
+                break;
+            }
+            TagType::UdtInstance if !tag.in_definition => owner = Some(t),
+            _ => {}
+        }
+        at = t.parent;
+    }
+    let owner = owner?;
+    let member = tag
+        .path
+        .strip_prefix(owner.path.as_str())?
+        .strip_prefix('/')?;
+    let type_id = match owner.tag_type {
+        TagType::UdtType => owner.path.as_str(),
+        _ => owner.type_id?.value(),
+    };
+    if type_id.trim().is_empty() || type_id.contains('{') {
+        return None;
+    }
+    Some((type_id, member))
+}
+
 #[cfg(test)]
 pub(crate) mod fixtures {
     use crate::rules::test_support::Fixture;
