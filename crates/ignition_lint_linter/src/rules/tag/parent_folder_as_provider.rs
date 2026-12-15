@@ -45,8 +45,7 @@ when they set `expr`. It is not checked when no definition sets it, they
 disagree, a definition is missing or defined in more than one collection
 of the gateway, the value is not a string, or the definitions form a cycle
 or nest deeper than 32. A tag outside UDTs that does not set
-`valueSource` is not checked either. Nothing is reported when the
-workspace configures a tag provider named `..`.
+`valueSource` is not checked either.
 
 Not checked, because only expression tags were verified: derived tag
 expressions, tag and alarm properties bound to an expression, `tag("...")`
@@ -111,12 +110,6 @@ impl ExpressionRule for ParentFolderAsProvider {
         };
         let tag = folder.tag(id);
         if !evaluates_expression(cx, folder, tag) {
-            return;
-        }
-        if cx
-            .index()
-            .is_some_and(|index| index.tag_providers().any(|p| p == ".."))
-        {
             return;
         }
         let file = tag.file;
@@ -355,6 +348,8 @@ mod tests {
                 // Other expressions of a tag were not verified.
                 r#"{"name": "Derived", "tagType": "AtomicTag", "valueSource": "derived", "sourceTagPath": "[.]../Speed", "deriveExpressionGetter": "{[..]Speed}"}"#.to_owned(),
                 r#"{"name": "Prop", "tagType": "AtomicTag", "valueSource": "memory", "engUnit": {"bindType": "Expression", "binding": "{[..]Unit}"}}"#.to_owned(),
+                // Also on an expression tag, whose own expression is fine.
+                r#"{"name": "ExprProps", "tagType": "AtomicTag", "valueSource": "expr", "expression": "1", "engUnit": {"bindType": "Expression", "binding": "{[..]Unit}"}, "deriveExpressionGetter": "{[..]Speed}"}"#.to_owned(),
                 // `tag()` paths and strings that merely contain `[..]`.
                 expression_tag("Call", "tag('[..]Speed') + '{[..]Speed}' + {[.]..}"),
                 // Other sources that contain dots.
