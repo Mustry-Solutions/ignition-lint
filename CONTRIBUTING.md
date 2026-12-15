@@ -50,7 +50,7 @@ workspaces full of such characters.
 | `crates/ignition_lint_python` | Jython 2.7 lexer, parser and AST. |
 | `crates/ignition_lint_python_semantic` | Scopes, bindings, flow analysis for scripts. |
 | `crates/ignition_lint_expression` | Ignition expression language, property and tag references. |
-| `crates/ignition_lint_stubs` | Generated Ignition 8.3 facts (`system.*`, expression functions, components). |
+| `crates/ignition_lint_stubs` | Generated Ignition facts (`system.*`, expression functions, components). |
 | `crates/ignition_lint_project` | Project discovery, resource model, Perspective view model, project index. |
 | `crates/ignition_lint_linter` | Diagnostics, rule registry, the rules, suppressions, baseline, fixes, driver, cache. |
 | `crates/ignition_lint_config` | `ignition-lint.toml` and ign-lint configuration loading, `migrate`. |
@@ -192,7 +192,20 @@ To record new outputs (needs Docker):
   `python3 oracle/format_unicode_cases.py pick OUT 14 5000`.
 * `stubs-gen/run.sh` starts a throwaway gateway, regenerates
   `crates/ignition_lint_stubs` and rewrites `stubs-gen/CROSSCHECK.md`. Review the
-  diff of the data files.
+  diff of the data files. Add a patch with `stubs-gen/run.sh --target=8.3.8`
+  (substitute the exact version). Register the generated module in
+  `crates/ignition_lint_stubs/src/version.rs` and its version in the
+  `targets!` list in release order. Add the image to the manual CI matrix.
+  Regenerate later patches in order when adding an older patch, and all
+  patches after changing the 8.3.3 base. Run `python3 -m unittest discover
+  -s stubs-gen` to check the generator without running Docker.
+  Each run measures a pinned gateway and generates sorted additions, changes
+  and removals against the same base. The generator rejects incomplete scope
+  registrations and changes to shared expression signatures. For a new line,
+  pin its image, register its tables in `IgnitionVersion` and add a CLI case
+  for a known API difference. Keep the parser and rule implementations shared.
+  Resolve the version per file and include it in the cache key. The compiled
+  tables need no network access or JSON decoding during a lint run.
 
 ## Private corpora
 

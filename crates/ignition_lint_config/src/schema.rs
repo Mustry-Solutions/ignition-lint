@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use ignition_lint_linter::Severity;
 use ignition_lint_linter::registry::{Registry, RuleCode, Selector};
-use ignition_lint_linter::settings::OptionValue;
+use ignition_lint_linter::settings::{IgnitionVersion, OptionValue};
 use ignition_lint_linter::suggest::closest;
 use ignition_lint_text::{LineIndex, TextSize};
 use toml::Spanned;
@@ -27,6 +27,7 @@ pub(crate) const TOP_KEYS: &[&str] = &[
     "unfixable",
     "exclude",
     "extend-exclude",
+    "ignition-version",
     "strict",
     "projects",
     "gateways",
@@ -52,6 +53,7 @@ pub(crate) const OVERRIDE_KEYS: &[&str] = &[
     "ignore",
     "extend-ignore",
     "severity",
+    "ignition-version",
     "strict",
     "rules",
 ];
@@ -96,6 +98,7 @@ pub(crate) struct RawOverride {
     pub ignore: Vec<Selector>,
     pub severity: Vec<(Selector, Severity)>,
     pub rules: BTreeMap<RuleCode, RawRule>,
+    pub ignition_version: Option<IgnitionVersion>,
     pub strict: Option<bool>,
 }
 
@@ -107,6 +110,7 @@ pub(crate) struct RawConfig {
     pub unfixable: Option<Vec<Selector>>,
     pub exclude: Option<Vec<String>>,
     pub extend_exclude: Vec<String>,
+    pub ignition_version: Option<IgnitionVersion>,
     pub strict: Option<bool>,
     pub projects: Option<Vec<PathBuf>>,
     pub gateways: Option<Vec<PathBuf>>,
@@ -189,6 +193,15 @@ impl Ctx<'_> {
             .as_str()
             .map(str::to_owned)
             .ok_or_else(|| self.type_error(key, value, "a string"))
+    }
+
+    fn ignition_version(
+        &self,
+        value: &Spanned<DeValue<'_>>,
+    ) -> Result<IgnitionVersion, ConfigError> {
+        self.string("ignition-version", value)?
+            .parse()
+            .map_err(|message| self.error(&value.span(), message))
     }
 
     fn strings(
@@ -442,6 +455,7 @@ fn parse_override(
             }
             "select" | "extend-select" => raw.select.extend(ctx.selectors(key.get_ref(), value)?),
             "ignore" | "extend-ignore" => raw.ignore.extend(ctx.selectors(key.get_ref(), value)?),
+            "ignition-version" => raw.ignition_version = Some(ctx.ignition_version(value)?),
             "strict" => raw.strict = Some(ctx.bool("strict", value)?),
             "severity" => {
                 let table = ctx.table("severity", value)?;
@@ -499,6 +513,7 @@ fn parse_table(
                     .map(|(s, _)| s)
                     .collect();
             }
+            "ignition-version" => raw.ignition_version = Some(ctx.ignition_version(value)?),
             "strict" => raw.strict = Some(ctx.bool(name, value)?),
             "projects" => raw.projects = Some(ctx.paths(name, value)?),
             "gateways" => raw.gateways = Some(ctx.paths(name, value)?),

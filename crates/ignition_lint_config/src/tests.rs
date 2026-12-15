@@ -228,6 +228,16 @@ projects = ["projects/a"]
 }
 
 #[test]
+fn exact_ignition_versions_are_validated_in_path_overrides() {
+    let error = load_toml(
+        "ignition-version = '8.3.3'\n[[overrides]]\nfiles = ['new/**']\nignition-version = '8.3.999'\n",
+    )
+    .unwrap_err();
+    assert!(error.starts_with("ignition-lint.toml:4:20:"), "{error}");
+    assert!(error.contains("8.3.999"), "{error}");
+}
+
+#[test]
 fn errors_have_positions_and_suggestions() {
     let cases: &[(&str, &str)] = &[
         (
@@ -241,6 +251,10 @@ fn errors_have_positions_and_suggestions() {
         (
             "nonsense = 1\n",
             "ignition-lint.toml:1:1: unknown key `nonsense`",
+        ),
+        (
+            "ignition-version = 8.3\n",
+            "ignition-lint.toml:1:20: `ignition-version` must be a string, found a float",
         ),
         (
             "select = [\"SCR\", \"SCR1O1\"]\n",
@@ -762,6 +776,7 @@ fn migration_keeps_comments_and_behaviour() {
 #
 # Project lint rules.
 # Keep in sync with CI.
+extend-exclude = ["/.ignition-lint/debug", "/rule_config.json"]
 
 [rules.NAME001]
 # component-name: Component name does not follow the convention, from ign-lint NamePatternRule.

@@ -778,6 +778,7 @@ pub fn to_settings(
         base: Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         overrides,
         unfixable,

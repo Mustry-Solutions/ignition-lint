@@ -81,6 +81,7 @@ val bundleLinter by
       description = "Downloads and verifies the linter release archives for the gateway jar."
       inputs.file(linterChecksums)
       inputs.property("version", linterVersion)
+      inputs.property("ignitionTarget", ignitionTarget)
       inputs.property("archiveDir", linterArchiveDir?.absolutePath ?: "")
       inputs.property("versionOverride", linterVersionOverride ?: "")
       outputs.dir(linterResources)
@@ -130,7 +131,9 @@ val bundleLinter by
             linterVersionOverride
                 ?: if (linterArchiveDir == null) linterVersion
                 else "$linterVersion+${sha256(linterChecksums).take(12)}"
-        target.resolve("linter.properties").writeText("version=$bundledVersion\n")
+        target
+            .resolve("linter.properties")
+            .writeText("version=$bundledVersion\nignitionTarget=$ignitionTarget\n")
       }
     }
 

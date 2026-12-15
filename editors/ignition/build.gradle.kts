@@ -109,7 +109,12 @@ fun getVersionFromGit(): String {
   }
 }
 
-val baseVersion = getVersionFromGit()
+// Manual release builds use the version of the bundled CLI before its tag exists.
+val baseVersion =
+    providers
+        .gradleProperty("snapshotVersion")
+        .map { "$it-SNAPSHOT" }
+        .getOrElse(getVersionFromGit())
 val cleanVersion = baseVersion.replace("-SNAPSHOT", "")
 val versionWithBuildId =
     if (baseVersion.endsWith("-SNAPSHOT")) {

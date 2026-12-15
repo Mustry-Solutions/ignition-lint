@@ -86,12 +86,12 @@ ignition-lint has 115 rules. Rules with *yes* in the Default column run without 
 | [SCR123](SCR123.md) | `unused-suppression` | `# ignition-lint: ignore[...]` that suppresses nothing | info | yes | always |
 | [SCR124](SCR124.md) | `trailing-whitespace` | Spaces or tabs at the end of a script line | info |  | always |
 | [SCR125](SCR125.md) | `indentation-style` | Script line indented with another character than the project's | info |  |  |
-| [SCR201](SCR201.md) | `unknown-system-function` | `system.*` member that does not exist in Ignition 8.3 | error | yes |  |
+| [SCR201](SCR201.md) | `unknown-system-function` | `system.*` member missing from the selected Ignition version | error | yes |  |
 | [SCR202](SCR202.md) | `system-function-arity` | `system.*` call with arguments that match no signature | error | yes |  |
 | [SCR203](SCR203.md) | `unknown-system-keyword` | Keyword argument a `system.*` function does not accept | error | yes |  |
 | [SCR204](SCR204.md) | `deprecated-system-function` | Deprecated `system.*` function | warning | yes |  |
 | [SCR205](SCR205.md) | `wrong-scope-system-function` | `system.*` function not available where the script runs | error | yes |  |
-| [SCR206](SCR206.md) | `legacy-script-prefix` | `project.`, `shared.` or `app.` prefix that does not exist in 8.3 | error | yes | sometimes |
+| [SCR206](SCR206.md) | `legacy-script-prefix` | `project.`, `shared.` or `app.` prefix missing from the project library | error | yes | sometimes |
 | [SCR207](SCR207.md) | `perspective-call-off-session-thread` | `system.perspective.*` call without `sessionId` in a function that runs on a background thread | warning | yes |  |
 | [SCR301](SCR301.md) | `invalid-event-script-header` | Event script file whose first line is not the canonical header | error | yes | sometimes |
 | [SCR302](SCR302.md) | `sleep-in-event-script` | `time.sleep` or `Thread.sleep` in a Perspective event script | warning | yes |  |

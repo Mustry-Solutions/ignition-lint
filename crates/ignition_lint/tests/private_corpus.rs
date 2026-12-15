@@ -37,6 +37,7 @@ fn all_rules_on_private_corpus() {
         base: Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         ..ProjectSettings::default()
     };

@@ -200,6 +200,7 @@ pub(crate) fn health_settings() -> &'static Arc<LinterSettings> {
                 })
                 .collect(),
             strict: false,
+            ignition_version: Default::default(),
         })
     });
     &SETTINGS

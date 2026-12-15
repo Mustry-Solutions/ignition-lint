@@ -86,7 +86,7 @@ jobs:
               case "$file" in
                 .github/workflows/ci.yml | .gitattributes | Cargo.toml | Cargo.lock | rust-toolchain.toml)
                   platforms=true; python=true ;;
-                pyproject.toml | crates/ignition_lint/Cargo.toml) python=true ;;
+                pyproject.toml | crates/ignition_lint/Cargo.toml | crates/ignition_lint_stubs/* | stubs-gen/*) python=true ;;
               esac
             done < "$files"
             echo "Changed files:"; cat "$files"
@@ -122,6 +122,7 @@ jobs:
       # Installs the toolchain pinned in rust-toolchain.toml.
       - run: rustup toolchain install
       - run: cargo fmt --all --check
+      - run: python3 -m unittest discover -s stubs-gen
 
   clippy:
     name: clippy
@@ -308,7 +309,48 @@ jobs:
         run: |
           uv venv "$RUNNER_TEMP/venv"
           uv pip install --python "$RUNNER_TEMP/venv/bin/python" dist/*.whl
-          "$RUNNER_TEMP/venv/bin/ignition-lint" --version
+          lint="$RUNNER_TEMP/venv/bin/ignition-lint"
+          "$lint" --version
+          echo '{"root":{"type":"ia.input.form","children":[{"type":"ia.ai.chat"}]}}' > "$RUNNER_TEMP/view.json"
+          for target in 8.1 8.1.48 8.1.51 8.3 8.3.3 8.3.4 8.3.6 8.3.7 8.3.8 8.3.9 8.3.10 8.3.11 2027 2027.2.0-beta3; do
+            case "$target" in
+              8.1*) expected=2 ;;
+              8.3*) expected=1 ;;
+              2027*) expected=0 ;;
+            esac
+            "$lint" check --isolated --no-cache --exit-zero --select VIEW003 --output-format concise \
+              --ignition-version "$target" "$RUNNER_TEMP/view.json" > "$RUNNER_TEMP/findings"
+            test "$(grep -c VIEW003 "$RUNNER_TEMP/findings")" = "$expected"
+          done
+
+          echo "def read(): return system.config.getActiveMode()" > "$RUNNER_TEMP/demo.py"
+          echo "def close(): return system.perspective.closeAllPopups()" >> "$RUNNER_TEMP/demo.py"
+          for target in 8.3.3 8.3 8.3.8 8.3.10 8.3.11; do
+            "$lint" check --isolated --no-cache --exit-zero --select SCR201 --output-format concise \
+              --ignition-version "$target" "$RUNNER_TEMP/demo.py" > "$RUNNER_TEMP/findings"
+            case "$target" in
+              8.3.3) test "$(grep -Fc 'SCR201 [error]' "$RUNNER_TEMP/findings")" = 2 ;;
+              8.3) test "$(grep -Fc 'SCR201 [warning]' "$RUNNER_TEMP/findings")" = 2 ;;
+              8.3.8|8.3.10)
+                test "$(grep -c SCR201 "$RUNNER_TEMP/findings")" = 1
+                grep -F 'SCR201 [error]' "$RUNNER_TEMP/findings" | grep -F closeAllPopups ;;
+              8.3.11) test "$(grep -c SCR201 "$RUNNER_TEMP/findings")" = 0 ;;
+            esac
+          done
+
+  # A manual CI run also replays the probes on the pinned gateway images.
+  # This catches changes inherited accidentally when updating the 8.3 base.
+  gateway-tables:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        target: ["8.1.48", "8.1.51", "8.3.3", "8.3.4", "8.3.6", "8.3.7", "8.3.8", "8.3.9", "8.3.10", "8.3.11", "2027.2.0-beta3"]
+    steps:
+      - uses: actions/checkout@v5
+      - run: stubs-gen/run.sh --target=${{ matrix.target }}
+      - run: git diff --exit-code -- crates/ignition_lint_stubs
 
   # The one check the main branch ruleset requires. Requiring the jobs
   # themselves does not work: the matrix changes their names from one pull
@@ -319,7 +361,7 @@ jobs:
   ci-ok:
     name: CI passed
     if: always()
-    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, archive-readme, vscode, python-package]
+    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, archive-readme, vscode, python-package, gateway-tables]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

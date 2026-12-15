@@ -1,6 +1,6 @@
 //! VIEW004 unknown-component-prop.
 
-use ignition_lint_project::Owner;
+use super::props::{SchemaKeys, check_schema_keys};
 use ignition_lint_project::view::{Component, View};
 
 use crate::checker::Checker;
@@ -65,49 +65,32 @@ impl ComponentRule for UnknownComponentProp {
         view: &View<'_>,
         component: &Component<'_>,
     ) {
-        let Some(ct) = component.component_type() else {
+        let Some(ct) = component
+            .type_id
+            .and_then(|id| cx.ignition_version().component_type(id))
+        else {
             return;
         };
-        if !ct.props_closed() {
-            return;
-        }
-        let type_id = ct.id;
-        let mut seen: Vec<&str> = Vec::new();
-        if let Some(props) = component.props.and_then(|p| p.as_object()) {
-            for member in &props.members {
-                let key = member.key();
-                if ct.prop(key).is_none() {
-                    seen.push(key);
-                    cx.report(
-                        member.key.range(),
-                        format!("`{key}` is not a property of `{type_id}`"),
-                    )
-                    .node_path(format!("{}.props.{key}", component.path));
-                }
-            }
-        }
-        let owner = Owner::Component(component.id);
-        for config in view.prop_configs_of(owner) {
-            if config.path.category != "props" || config.path.name.is_empty() {
-                continue;
-            }
-            let name = config.path.name;
-            if seen.contains(&name) || ct.prop(name).is_some() {
-                continue;
-            }
-            seen.push(name);
-            cx.report(
-                config.key.range(),
-                format!("`{name}` is not a property of `{type_id}`"),
-            )
-            .node_path(format!("{}.props.{name}", component.path));
-        }
+        check_schema_keys(cx, view, component, ct, SchemaKeys::Props);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::rules::test_support::*;
+
+    #[test]
+    fn property_added_within_a_family() {
+        let fixture = Fixture::view(
+            r#"{"root":{"type":"ia.container.column","props":{"currentBreakpoint":"small"},"propConfig":{"props.currentBreakpoint":{"persistent":true}}}}"#,
+        );
+        let rules = &["VIEW004"];
+        assert_eq!(fixture.lint_target("8.3.3", rules).len(), 1);
+        assert!(fixture.lint_target("8.3.4", rules).is_empty());
+        let family = fixture.lint_target("8.3", rules);
+        assert_eq!(family.len(), 1);
+        assert!(family[0].message.contains("8.3.4"));
+    }
 
     #[test]
     fn closed_schema_reports_unknown_keys() {

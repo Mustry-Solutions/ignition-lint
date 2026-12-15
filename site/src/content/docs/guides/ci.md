@@ -32,7 +32,7 @@ On an existing project, commit a [baseline](/guides/baseline/) first so that onl
 
 The examples pin release `v0.3.0`. They download a Linux x86_64 binary from [GitHub releases](https://github.com/Mustry-Solutions/ignition-lint/releases) (it is statically linked and runs on any Linux image) and put it on the `PATH`. The archive `ignition-lint-linux-x64.tar.gz` holds a directory of the same name with the `ignition-lint` binary. Change the version in one place to upgrade. The release's `SHA256SUMS` file holds the checksum of every archive, which the GitHub Actions example checks; for a stronger check, compare against a hash you recorded yourself.
 
-Once the package is published to PyPI, an image with Python can install it with `pip install ignition-lint==X.Y.Z`.
+An image with Python can install it with `pip install ignition-lint==X.Y.Z`.
 
 ## GitHub Actions
 

@@ -2,7 +2,7 @@
 
 use ignition_lint_project::RunScope;
 use ignition_lint_python::ast::{Expr, ExprContext};
-use ignition_lint_stubs::{Scope, system_member};
+use ignition_lint_stubs::Scope;
 use ignition_lint_text::TextRange;
 
 use crate::checker::Checker;
@@ -97,38 +97,50 @@ impl ScriptRule for WrongScopeSystemFunction {
         let Some(model) = semantic(cx, unit) else {
             return;
         };
+        let version = cx.ignition_version();
         let run_scope = unit.script.run_scope;
         let no_session = matches!(run_scope, RunScope::Gateway | RunScope::Tag);
-        let mut found: Vec<(TextRange, String)> = Vec::new();
+        let mut found: Vec<(TextRange, String, bool)> = Vec::new();
         walk_exprs(&unit.parsed.module.body, &mut |e| match e {
             Expr::Attribute(a) if a.ctx == ExprContext::Load => {
                 let Some(path) = system_path(model, e) else {
                     return;
                 };
-                let Some(member) = system_member(&path) else {
+                let Some(member) = version.system_member(&path) else {
                     return;
                 };
-                if member.scopes().contains(scope) {
+                let difference =
+                    crate::rules::helpers::patch_difference(version.member_history(&path), |m| {
+                        Some(m?.scopes().contains(scope))
+                    });
+                if difference.is_none() && member.scopes().contains(scope) {
                     return;
                 }
                 // Report only the first missing member of the chain.
                 let parent = path.rsplit_once('.').map_or("system", |(p, _)| p);
                 if parent != "system"
-                    && !system_member(parent).is_some_and(|m| m.scopes().contains(scope))
+                    && !version
+                        .system_member(parent)
+                        .is_some_and(|m| m.scopes().contains(scope))
                 {
                     return;
                 }
-                found.push((
-                    a.range,
+                let message = if let Some((yes, no)) = difference {
+                    format!(
+                        "`{path}` is available in {} on Ignition {yes} but unavailable on {no}",
+                        scope_description(run_scope)
+                    )
+                } else {
                     format!(
                         "`{path}` is not available in {}; it exists in {}",
                         scope_description(run_scope),
                         scope_names(member.scopes())
-                    ),
-                ));
+                    )
+                };
+                found.push((a.range, message, difference.is_some()));
             }
             Expr::Call(call) if no_session && is_checkable(call) => {
-                let Some((path, function)) = called_function(model, call) else {
+                let Some((path, function)) = called_function(version, model, call) else {
                     return;
                 };
                 if !path.starts_with("system.perspective.") {
@@ -156,12 +168,17 @@ impl ScriptRule for WrongScopeSystemFunction {
                         "`{path}` without `sessionId` fails in {}: there is no current Perspective session",
                         scope_description(run_scope)
                     ),
+                    false,
                 ));
             }
             _ => {}
         });
-        for (range, message) in found {
-            report(cx, unit, range, message);
+        let warning = cx.severity().min(Severity::Warning);
+        for (range, message, partial) in found {
+            let finding = report(cx, unit, range, message);
+            if partial {
+                finding.severity(warning);
+            }
         }
     }
 }

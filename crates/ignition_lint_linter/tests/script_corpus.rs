@@ -113,6 +113,7 @@ fn script_rules_per_rule_counts() {
         base: std::sync::Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         respect_gitignore: false,
         ..ProjectSettings::default()

@@ -7,6 +7,14 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Added
+
+- Select an Ignition line with `--ignition-version` or `ignition-version` in
+  the configuration and per-path overrides. The CLI supports 8.1 project
+  checks, 8.3 (default) and the 2027 preview. Pin a measured patch or choose
+  a family to flag differences between releases. The module detects the
+  running gateway version. Migration can save the target and skips old Pylint debug files.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

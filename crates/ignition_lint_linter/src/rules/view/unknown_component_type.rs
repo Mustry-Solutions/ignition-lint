@@ -21,7 +21,7 @@ pub static META: RuleMeta = RuleMeta {
     explanation: r#"## What it does
 
 Reports a component whose `type` is not one of the Perspective components
-of Ignition 8.3.
+of the selected Ignition version.
 
 Types outside Ignition's own `ia.` namespace come from third-party or
 in-house modules, which ignition-lint cannot know. They are only checked once you
@@ -95,7 +95,12 @@ impl ComponentRule for UnknownComponentType {
         let (Some(type_id), Some(value)) = (component.type_id, component.type_value) else {
             return;
         };
-        if ignition_lint_stubs::component_type(type_id).is_some() {
+        let version = cx.ignition_version();
+        let difference =
+            crate::rules::helpers::patch_difference(version.component_history(type_id), |ct| {
+                Some(ct.is_some())
+            });
+        if difference.is_none() && version.component_type(type_id).is_some() {
             return;
         }
         let options = cx.options::<Options>();
@@ -105,9 +110,19 @@ impl ComponentRule for UnknownComponentType {
         if options.allowed.iter().any(|p| wildcard_match(p, type_id)) {
             return;
         }
-        let message = format!("Unknown component type `{type_id}`");
-        cx.report(value.range, message)
+        let message = match difference {
+            Some((yes, no)) => {
+                format!("`{type_id}` is available in Ignition {yes} but missing in {no}")
+            }
+            None => format!("Unknown component type `{type_id}`"),
+        };
+        let warning = cx.severity().min(Severity::Warning);
+        let finding = cx
+            .report(value.range, message)
             .node_path(component.path.clone());
+        if difference.is_some() {
+            finding.severity(warning);
+        }
     }
 }
 

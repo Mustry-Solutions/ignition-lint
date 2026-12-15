@@ -150,7 +150,7 @@ def probe_required(fn, names, types):
             outcome = status
             break
         required.append(name)
-        kwargs[name] = _dummy(by_name[name])
+        kwargs[name] = _dummy(by_name.get(name))
     return {"required": required, "stopped_with": outcome}
 
 
@@ -276,8 +276,10 @@ def main():
     live = []
     walk_live(system, "system", live)
     hints = []
-    root = gw.getScriptManager().getHintsTree()
-    walk_hints(root.children().get("system"), "system", hints)
+    # 8.1 exposes the live members but has no Designer hints tree.
+    if hasattr(gw.getScriptManager(), "getHintsTree"):
+        root = gw.getScriptManager().getHintsTree()
+        walk_hints(root.children().get("system"), "system", hints)
     return {
         "ignition_version": str(gw.getVersion()),
         "scope": "gateway",

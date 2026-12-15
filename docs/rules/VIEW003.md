@@ -17,7 +17,7 @@ Component type is not a registered Perspective component
 ## What it does
 
 Reports a component whose `type` is not one of the Perspective components
-of Ignition 8.3.
+of the selected Ignition version.
 
 Types outside Ignition's own `ia.` namespace come from third-party or
 in-house modules, which ignition-lint cannot know. They are only checked once you

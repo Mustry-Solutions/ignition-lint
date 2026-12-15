@@ -53,6 +53,7 @@ Lints files and directories (default: `.`). A directory is searched for Ignition
 | `--select <RULES>` | Rules to enable, replacing the configured selection (comma-separated codes, names, prefixes or `ALL`) |
 | `--extend-select <RULES>` | Rules to enable in addition to the configured selection |
 | `--ignore <RULES>` | Rules to disable |
+| `--ignition-version <VERSION>` | Check all files against a family or supported exact release, overriding file settings |
 | `--strict` | Report dynamic references that cannot be resolved statically |
 
 ### Fixes
@@ -143,6 +144,7 @@ Converts an ign-lint `rule_config.json` (and whitelist) to `ignition-lint.toml` 
 
 | Option | |
 |---|---|
+| `--ignition-version <VERSION>` | Save a family or supported exact release in the converted configuration |
 | `--config <FILE>` | The ign-lint configuration to convert (default: `rule_config.json`) |
 | `--whitelist <FILE>` | The ign-lint whitelist (default: `.ignition-lint-whitelist.txt` or `.whitelist.txt` next to the configuration, if present) |
 | `--output <FILE>` | Where to write the ignition-lint configuration (default: `ignition-lint.toml` next to the ign-lint configuration) |
@@ -169,6 +171,7 @@ Lints Perspective `view.json` files with the command-line interface and output f
 | Option | |
 |---|---|
 | `--version` | Show the version and exit |
+| `--ignition-version <VERSION>` | Check Perspective views against a family or supported exact release |
 | `--config <PATH>` | Rule configuration file (default: `rule_config.json`) |
 | `--files <VALUE>` | A glob or file, or a comma-separated list of them (default: `**/view.json`) |
 | `-v`, `--verbose` | Show rule breakdown, per-file statistics and whitelist details |

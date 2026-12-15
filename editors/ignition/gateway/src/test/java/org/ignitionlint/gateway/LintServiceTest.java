@@ -81,6 +81,16 @@ class LintServiceTest {
     }
 
     @Test
+    void reportsGatewayFallbackOnceAndKeepsSuccessfulFindings() {
+        String notice =
+                "warning: no exact API data for gateway version 8.3.999, using Ignition 8.3";
+        assertNull(service.takeGatewayNotice("warning: unrelated notice"));
+        linter.next(0, report("fp", 1), "warning: another notice\n" + notice + "\n");
+        assertEquals(1, service.projectFindings("Demo", -1, false).findings().size());
+        assertNull(service.takeGatewayNotice(notice));
+    }
+
+    @Test
     void lintsAProjectOnceAndReportsUnchangedRevisions() {
         linter.next(0, report("fp", 1), "");
 

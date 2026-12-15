@@ -247,6 +247,10 @@ impl<'c, 'a> Checker<'c, 'a> {
         self.unit.data.view()
     }
 
+    pub fn ignition_version(&self) -> ignition_lint_stubs::IgnitionVersion {
+        self.active.ignition_version
+    }
+
     pub fn strict(&self) -> bool {
         self.unit.strict
     }

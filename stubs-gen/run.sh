@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the Ignition facts in crates/ignition_lint_stubs from scratch:
 #
+#   --target generates overrides against the 8.3.3 reference data.
 #   1. starts a throwaway gateway container (ignition-lint-stubs-gen) from the
 #      inductiveautomation/ignition:8.3.3 image with the project in
 #      stubs-gen/project, whose WebDev endpoint runs posted Jython;
@@ -17,6 +18,9 @@
 #      with ignition-devs/ignition-api (crosscheck.py -> CROSSCHECK.md).
 #
 #   stubs-gen/run.sh            full run
+#   stubs-gen/run.sh --target=8.1   regenerate 8.1 overrides
+#   stubs-gen/run.sh --target=8.3.8 regenerate one patch from its exact image
+#   stubs-gen/run.sh --target=2027  regenerate 2027 overrides
 #   stubs-gen/run.sh --keep     leave the container running afterwards
 #   stubs-gen/run.sh --offline  skip the gateway, reuse stubs-gen/out
 #   stubs-gen/run.sh --vetted   only regenerate the vetted-code tables
@@ -28,8 +32,8 @@
 # Environment: IGNITION_LINT_STUBS_IMAGE (default inductiveautomation/ignition:8.3.3),
 # IGNITION_LINT_STUBS_PORT (default 18089), IGNITION_LINT_IGNITION_API (an existing
 # ignition-api checkout; default: shallow clone of branch 8.3 into a temp dir).
-# Requires docker, curl, git and python3. Only the container named
-# ignition-lint-stubs-gen is created or removed.
+# Requires docker, curl, git and python3. The container is named
+# ignition-lint-stubs-gen, with a target suffix for the additional lines.
 set -euo pipefail
 [[ -n "${IGNITION_LINT_STUBS_TRACE:-}" ]] && set -x
 
@@ -44,14 +48,37 @@ raw="$here/out"
 keep=0
 offline=0
 vetted=0
+target=8.3
 for arg in "$@"; do
   case "$arg" in
+    --target=*) target="${arg#*=}" ;;
     --keep) keep=1 ;;
     --offline) offline=1 ;;
     --vetted) vetted=1 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
+
+case "$target" in
+  8.3|8.3.3) target=8.3 ;;
+  8.1|8.1.48) target=8.1; tag=8.1.48 ;;
+  2027|2027.2.0-beta3) target=2027; tag=2027.2.0-beta3 ;;
+  *)
+    if [[ ! "$target" =~ ^8\.[13]\.(0|[1-9][0-9]*)$ ]]; then
+      echo "unknown Ignition target: $target" >&2
+      exit 2
+    fi
+    tag="$target" ;;
+esac
+if [[ "$target" != 8.3 ]]; then
+  if [[ $vetted -eq 1 ]]; then
+    echo "--vetted is only available for the base profile" >&2
+    exit 2
+  fi
+  image="${IGNITION_LINT_STUBS_IMAGE:-inductiveautomation/ignition:$tag}"
+  name="$name-$target"
+  raw="$here/out-$target"
+fi
 
 # The vetted-code tables need only the image's Jython, jars and reflection,
 # not a running gateway: run gen_vetted.py in a throwaway --rm container (it
@@ -150,6 +177,11 @@ if [[ $offline -eq 0 ]]; then
   python3 -I "$here/registrations.py" "$work/core" "$work/modules" "$raw/registrations.json"
   python3 -I "$here/payload.py" "$raw/registrations.json" "$here/introspect" "$work/scopes.py"
   dump "$work/scopes.py" "$raw/scopes.json"
+fi
+
+if [[ "$target" != 8.3 ]]; then
+  python3 -E -s "$here/version_tables.py" "$raw" "$crate" "$target" "$tag"
+  exit 0
 fi
 
 echo "normalizing ..." >&2

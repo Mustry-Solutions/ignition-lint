@@ -24,7 +24,7 @@ argument given twice. Unknown keyword arguments are `SCR203`. A Java
 `@KeywordArgs` function given the same argument positionally and by
 keyword is not reported: some of them keep the keyword's value.
 
-The signatures were measured on a real 8.3 gateway. Calls are not checked
+The signatures were measured on reference gateways. Calls are not checked
 when they unpack arguments (`f(*args)`, `f(**kwargs)`), when the stubs do
 not know the function's parameters, or when a Java signature ends in an
 array parameter (Jython may accept it as variable arguments). A keyword
@@ -70,9 +70,13 @@ impl ScriptRule for SystemFunctionArity {
         let Some(model) = semantic(cx, unit) else {
             return;
         };
-        for p in arity_problems(model, unit) {
+        for p in arity_problems(cx.ignition_version(), model, unit) {
             if !p.keyword {
-                report(cx, unit, p.range, p.message);
+                let warning = cx.severity().min(Severity::Warning);
+                let finding = report(cx, unit, p.range, p.message);
+                if p.partial {
+                    finding.severity(warning);
+                }
             }
         }
     }

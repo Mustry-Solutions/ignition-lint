@@ -21,7 +21,7 @@ pub static META: RuleMeta = RuleMeta {
     summary: "Deprecated `system.*` function",
     explanation: r#"## What it does
 
-Reports uses of `system.*` functions that Ignition 8.3 marks as deprecated
+Reports uses of `system.*` functions deprecated in the target version
 (also through aliases), with the replacement Ignition names when it names
 one, or else the one Inductive Automation's documentation names (for
 example `system.tag.readBlocking` for `system.tag.read`, with how the call
@@ -193,21 +193,23 @@ impl Replacement {
     /// * a function with other capitalisation
     ///   (`system.vision.isTouchscreenMode`, which 8.3 spells
     ///   `isTouchScreenMode`): the message uses the member's own name.
-    fn resolve(name: &str) -> Replacement {
-        if let Some(member) = ignition_lint_stubs::system_member(name) {
+    fn resolve(version: ignition_lint_stubs::IgnitionVersion, name: &str) -> Replacement {
+        if let Some(member) = version.system_member(name) {
             return Replacement {
                 text: format!("`{}`", member.path()),
                 scopes: Some(member.scopes()),
             };
         }
         if let Some((parent, method)) = name.rsplit_once('.') {
-            if let Some(object) = ignition_lint_stubs::system_object(parent) {
+            if let Some(ignition_lint_stubs::Member::Object(object)) = version.system_member(parent)
+            {
                 return Replacement {
                     text: format!("`{parent}()` and its `.{method}(...)` method"),
                     scopes: Some(object.scopes()),
                 };
             }
-            if let Some(member) = ignition_lint_stubs::system_members(parent)
+            if let Some(member) = version
+                .system_members(parent)
                 .find(|m| m.path().eq_ignore_ascii_case(name))
             {
                 return Replacement {
@@ -251,6 +253,7 @@ const SET_STATEMENT_NOTE: &str = "its replacements run the query as a prepared s
 /// does not exist everywhere says where it does (`system.vision.*` only
 /// in the Vision Client and the Designer).
 fn replacement_advice(
+    version: ignition_lint_stubs::IgnitionVersion,
     names: &[&str],
     note: &str,
     scope: Option<Scope>,
@@ -259,7 +262,10 @@ fn replacement_advice(
     if names.is_empty() {
         return String::new();
     }
-    let all: Vec<Replacement> = names.iter().map(|n| Replacement::resolve(n)).collect();
+    let all: Vec<Replacement> = names
+        .iter()
+        .map(|n| Replacement::resolve(version, n))
+        .collect();
     let joined = |replacements: &[&Replacement]| -> String {
         replacements
             .iter()
@@ -330,6 +336,7 @@ impl ScriptRule for DeprecatedSystemFunction {
         let Some(model) = semantic(cx, unit) else {
             return;
         };
+        let version = cx.ignition_version();
         let scope = script_scope(unit);
         // The called expressions of calls whose query is a `SET`
         // statement.
@@ -358,9 +365,27 @@ impl ScriptRule for DeprecatedSystemFunction {
             let Some(path) = system_path(model, e) else {
                 return;
             };
-            let Some(function) = ignition_lint_stubs::system_function(&path) else {
+            let Some(function) = version.system_function(&path) else {
                 return;
             };
+            let difference =
+                crate::rules::helpers::patch_difference(version.member_history(&path), |member| {
+                    let ignition_lint_stubs::Member::Function(f) = member? else {
+                        return None;
+                    };
+                    Some(match scope {
+                        Some(s) => f.variant(s)?.deprecated,
+                        None => f.is_deprecated(),
+                    })
+                });
+            if let Some((yes, no)) = difference {
+                found.push((
+                    a.range,
+                    format!("`{path}` is deprecated in Ignition {yes} and current in {no}"),
+                    true,
+                ));
+                return;
+            }
             let (deprecated, replacement) = match scope {
                 Some(s) => match function.variant(s) {
                     Some(v) => (v.deprecated, v.replacement),
@@ -373,7 +398,9 @@ impl ScriptRule for DeprecatedSystemFunction {
                 return;
             }
             let mut message = format!("`{path}` is deprecated");
-            let known = KNOWN_REPLACEMENTS.iter().find(|(from, _, _)| *from == path);
+            let known = KNOWN_REPLACEMENTS
+                .iter()
+                .find(|(from, to, _)| *from == path && version.system_member(to).is_some());
             // The replacement Ignition names, else the documented one with
             // how the call changes.
             let (names, note): (Vec<&str>, &str) = match (replacement, known) {
@@ -395,12 +422,22 @@ impl ScriptRule for DeprecatedSystemFunction {
                 message.push_str("; ");
                 message.push_str(SET_STATEMENT_NOTE);
             } else {
-                message.push_str(&replacement_advice(&names, note, scope, function.scopes()));
+                message.push_str(&replacement_advice(
+                    version,
+                    &names,
+                    note,
+                    scope,
+                    function.scopes(),
+                ));
             }
-            found.push((a.range, message));
+            found.push((a.range, message, false));
         });
-        for (range, message) in found {
-            report(cx, unit, range, message);
+        let warning = cx.severity().min(Severity::Warning);
+        for (range, message, partial) in found {
+            let finding = report(cx, unit, range, message);
+            if partial {
+                finding.severity(warning);
+            }
         }
     }
 }
@@ -576,7 +613,7 @@ mod tests {
                 };
                 for v in function.variants {
                     for name in v.replacement.iter().flat_map(|r| r.split(',')) {
-                        let r = super::Replacement::resolve(name.trim());
+                        let r = super::Replacement::resolve(Default::default(), name.trim());
                         assert!(r.scopes.is_some(), "{}: {}", function.path, r.text);
                         checked += 1;
                     }

@@ -1,9 +1,9 @@
 ---
 title: What ignition-lint catches
-description: An example-driven tour of the problems ignition-lint finds in Ignition 8.3 projects, by area.
+description: An example-driven tour of the problems ignition-lint finds in Ignition projects, by area.
 ---
 
-ignition-lint's 110 rules fall into a few areas. The pages in this section show, with small invented examples, what each area catches and why it matters on a gateway. Every message shown was produced by the ignition-lint binary on those examples.
+ignition-lint's 115 rules fall into a few areas. The pages in this section show, with small invented examples, what each area catches and why it matters on a gateway. Every message shown was produced by the ignition-lint binary on those examples.
 
 | Area | What it catches | Categories |
 |---|---|---|

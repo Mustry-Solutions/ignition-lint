@@ -55,7 +55,8 @@ class BundledLinterTest {
                 new LintService(
                         data,
                         temp.resolve("cache"),
-                        new LinterProcess(installed.executable(), data, 2),
+                        new LinterProcess(
+                                installed.executable(), data, 2, LinterInstaller.bundledTarget()),
                         new LinterStatus(true, null, installed.platform(), null, null),
                         (p, r) -> {},
                         scheduler);

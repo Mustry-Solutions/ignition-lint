@@ -5,6 +5,7 @@
 //! settings with every matching override applied in order.
 
 pub use ignition_lint_project::Vetted;
+pub use ignition_lint_stubs::IgnitionVersion;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -96,6 +97,7 @@ pub struct RuleSettings {
 /// The fully resolved settings that apply to one file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LinterSettings {
+    pub ignition_version: IgnitionVersion,
     /// Enabled rules. A rule not in this map does not run.
     pub rules: BTreeMap<RuleCode, RuleSettings>,
     /// Report dynamic references that cannot be resolved statically.
@@ -115,6 +117,7 @@ impl LinterSettings {
 /// A glob-matched adjustment of the base settings.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Override {
+    pub ignition_version: Option<IgnitionVersion>,
     /// Glob patterns relative to the project root, `/`-separated.
     pub files: Vec<String>,
     /// Rules to switch off for matching files.
@@ -356,6 +359,9 @@ impl ProjectSettings {
             }
             for (rule, rule_settings) in &o.enable {
                 settings.rules.insert(*rule, rule_settings.clone());
+            }
+            if let Some(version) = o.ignition_version {
+                settings.ignition_version = version;
             }
             if let Some(strict) = o.strict {
                 settings.strict = strict;

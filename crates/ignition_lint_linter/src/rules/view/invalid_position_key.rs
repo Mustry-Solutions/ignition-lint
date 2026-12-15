@@ -1,8 +1,7 @@
 //! VIEW005 invalid-position-key.
 
-use ignition_lint_project::Owner;
+use super::props::{SchemaKeys, check_schema_keys};
 use ignition_lint_project::view::{Component, View};
-use ignition_lint_stubs::Additional;
 
 use crate::checker::Checker;
 use crate::diagnostic::Severity;
@@ -68,45 +67,14 @@ impl ComponentRule for InvalidPositionKey {
         let Some(parent) = component.parent else {
             return;
         };
-        let Some(ct) = view.component(parent).component_type() else {
+        let Some(ct) = view
+            .component(parent)
+            .type_id
+            .and_then(|id| cx.ignition_version().component_type(id))
+        else {
             return;
         };
-        let Some(schema) = ct.child_position else {
-            return;
-        };
-        if !matches!(schema.additional_properties, Additional::Forbidden) {
-            return;
-        }
-        let container = ct.id;
-        let mut seen: Vec<&str> = Vec::new();
-        if let Some(position) = component.position.and_then(|p| p.as_object()) {
-            for member in &position.members {
-                let key = member.key();
-                if ct.child_position_prop(key).is_none() {
-                    seen.push(key);
-                    cx.report(
-                        member.key.range(),
-                        format!("`position.{key}` has no effect in a `{container}` parent"),
-                    )
-                    .node_path(format!("{}.position.{key}", component.path));
-                }
-            }
-        }
-        let owner = Owner::Component(component.id);
-        for config in view.prop_configs_of(owner) {
-            let name = config.path.name;
-            if config.path.category != "position" || name.is_empty() || seen.contains(&name) {
-                continue;
-            }
-            if ct.child_position_prop(name).is_none() {
-                seen.push(name);
-                cx.report(
-                    config.key.range(),
-                    format!("`position.{name}` has no effect in a `{container}` parent"),
-                )
-                .node_path(format!("{}.position.{name}", component.path));
-            }
-        }
+        check_schema_keys(cx, view, component, ct, SchemaKeys::Position);
     }
 }
 

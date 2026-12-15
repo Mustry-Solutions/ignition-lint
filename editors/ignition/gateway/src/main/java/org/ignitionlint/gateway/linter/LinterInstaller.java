@@ -31,6 +31,15 @@ public final class LinterInstaller {
 
     /** The bundled linter version (the {@code version} of {@code linter.properties}). */
     public static String bundledVersion() {
+        return bundledProperty("version");
+    }
+
+    /** The build's Ignition line if the running gateway has no release version. */
+    public static String bundledTarget() {
+        return bundledProperty("ignitionTarget");
+    }
+
+    private static String bundledProperty(String key) {
         try (InputStream in =
                 LinterInstaller.class.getResourceAsStream(RESOURCE_DIR + "linter.properties")) {
             if (in == null) {
@@ -38,7 +47,7 @@ public final class LinterInstaller {
             }
             Properties p = new Properties();
             p.load(in);
-            return p.getProperty("version");
+            return p.getProperty(key);
         } catch (IOException e) {
             return null;
         }

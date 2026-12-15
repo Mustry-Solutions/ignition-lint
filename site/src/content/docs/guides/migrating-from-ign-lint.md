@@ -8,6 +8,17 @@ ignition-lint has an equivalent for every rule of [ign-lint](https://github.com/
 - **Convert once** with `ignition-lint migrate`, and use `ignition-lint check` from then on. Recommended.
 - **Keep the old command line** with `ignition-lint ign-lint`, which accepts ign-lint's arguments and prints ign-lint's output format.
 
+For an 8.1 project, use a build newer than 0.3.0 that includes version selection. Run these commands next to `rule_config.json`. Install `pylint` on your PATH if you use `PylintScriptRule`.
+
+```sh
+ignition-lint ign-lint --ignition-version 8.1
+ignition-lint migrate --ignition-version 8.1 --dry-run
+ignition-lint migrate --ignition-version 8.1
+ignition-lint check
+```
+
+Use `--ignition-version 8.1.48` instead of `8.1` to pin a specific release. The first command checks Perspective views as ign-lint did. Review the dry run before writing the configuration. The last command also checks the project script library. The generated excludes skip the old configuration and Pylint scripts left in `.ignition-lint/debug`. Neither conversion nor linting requires a module on the 8.1 gateway.
+
 ## Rule mapping
 
 | ign-lint rule | ignition-lint |

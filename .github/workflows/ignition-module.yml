@@ -102,7 +102,7 @@ jobs:
           - image: 8.3.3
             target: "8.3"
             module_id: org.ignitionlint.ignitionlint
-          - image: 8.3.10
+          - image: 8.3.11
             target: "8.3"
             module_id: org.ignitionlint.IgnitionLint
           - image: 2027.2.0-beta3

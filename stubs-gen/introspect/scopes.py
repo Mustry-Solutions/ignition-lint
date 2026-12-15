@@ -146,7 +146,8 @@ def build_scope(scope, loader, unsafe):
     live = []
     walk_live(sm.createLocalsMap()["system"], "system", live)
     hints = []
-    walk_hints(sm.getHintsTree().children().get("system"), "system", hints)
+    if hasattr(sm, "getHintsTree"):
+        walk_hints(sm.getHintsTree().children().get("system"), "system", hints)
     return {"scope": scope, "registrations": log, "live": live, "hints": hints}
 
 
@@ -155,7 +156,8 @@ def scopes_main():
     PROBE_REQUIRED = False  # never call client functions
     loader = _class_loader()
     unsafe = _unsafe()
-    return {"scopes": [build_scope(s, loader, unsafe) for s in ("client", "designer")]}
+    return {"ignition_version": str(IgnitionGateway.get().getVersion()),
+            "scopes": [build_scope(s, loader, unsafe) for s in ("client", "designer")]}
 
 
 result = scopes_main()

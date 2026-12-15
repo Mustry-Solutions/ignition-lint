@@ -273,7 +273,10 @@ pub fn migrate(args: &MigrateArgs, environment: &Environment, io: &mut Io<'_>) -
         .unwrap_or_else(|| output_dir.join(DEFAULT_BASELINE_FILE));
 
     let migration = ignition_lint_config::migrate::migrate(&config, &source, environment.registry);
-    let mut toml = migration.toml.clone();
+    let mut toml = migration.toml;
+    if let Some(version) = args.ignition_version {
+        toml.insert_str(0, &format!("ignition-version = \"{version}\"\n"));
+    }
     let whitelist_path = find_whitelist(args, cwd, &config_dir);
     let whitelist = match &whitelist_path {
         Some(path) => match compat::read_whitelist(path, &config_dir) {

@@ -21,6 +21,28 @@ On the command line, `--config FILE` uses that file instead of searching, and `-
 
 `ignition-lint check --show-settings PATH` prints the configuration file in use, the workspace root and every setting that applies to `PATH`, including the list of enabled rules with their severities. Use it whenever a setting does not seem to work.
 
+## Ignition versions
+
+Version selection is available on the development branch after 0.3.0. Install the CLI once. Choose an exact release when you know what the gateway runs. Choose a family such as `"8.3"` to check a project used on multiple patch releases. The following file targets the 8.3 family by default and pins two individual projects.
+
+```toml
+ignition-version = "8.3"
+
+[[overrides]]
+files = ["projects/Legacy/**"]
+ignition-version = "8.1.48"
+
+[[overrides]]
+files = ["projects/Preview/**"]
+ignition-version = "2027.2.0-beta3"
+```
+
+For example, `system.config.getActiveMode()` produces an unknown package error on `"8.3.3"`. The same call passes the package check on `"8.3.8"`. With `"8.3"`, the CLI warns that the package is missing on some measured releases. Compatibility warnings count towards the default exit status. Use `--error-on error` if warnings should leave CI green.
+
+The last matching path override wins over the top-level version. With no explicit version, the gateway module supplies the running gateway version. A gateway without an exact match uses its family and reports the fallback. The standalone default is `"8.3"`. An unsupported explicit pin is a configuration error. Run `ignition-lint check --help` for the supported releases.
+
+Use `ignition-lint check --ignition-version 8.3.8` to test an upgrade across the whole workspace, including overridden paths. Use `--show-settings` with a file path to confirm the selection.
+
 ## A typical file
 
 ```toml

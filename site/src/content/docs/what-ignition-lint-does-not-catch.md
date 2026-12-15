@@ -46,7 +46,7 @@ ignition-lint knows the workspace, not the gateway. It does not know about:
 
 - **Projects and resources that only exist on the gateway.** A parent project that is not in the workspace makes ignition-lint silent about every name that could come from it: `SCR101` does not report undefined names in a project whose parent is not in the workspace, and `REF001` does not report its view paths.
 - **Gateway configuration that is not exported** into the repository: tag providers, tags and UDTs that are not under `config/resources/`, database connections, identity providers, security levels and zones, gateway themes (so `STYLE001` reports a missing style class only in strict mode when no theme is in the workspace), Perspective page configuration of other projects.
-- **The installed modules.** ignition-lint's knowledge of `system.*`, expression functions and Perspective components is Ignition 8.3's own. Third-party and in-house modules add more:
+- **The installed modules.** ignition-lint's knowledge of `system.*`, expression functions and Perspective components comes from the standard modules on the reference gateways. Third-party and in-house modules add more:
   - an unknown `system.*` member of a known package is reported only when it is a near miss of a real one (all of them with `strict`); declare module functions with `SCR201`'s `allow` option;
   - an unknown **expression** function is reported by `BIND002`; declare module functions with its `extra-functions` option;
   - component types that do not start with `ia.` are not checked unless you set `VIEW003`'s `allowed-types`.
@@ -68,7 +68,9 @@ Code in these resources is invisible to the rules. For fixes, it counts as **unk
 
 ## Ignition versions
 
-ignition-lint targets Ignition 8.3 and Jython 2.7 as Ignition 8.3.3 ships it (IA's fork 2.7.3). Its scripting API, expression functions and component schemas were generated from an 8.3 gateway. Projects for other versions are not tested; 7.x script prefixes (`project.`, `shared.`, `app.`) are reported by `SCR206` because they do not exist in 8.3.
+[Select the version](/guides/configuration/#ignition-versions) for scripting API and Perspective component checks. A family covers only measured releases. Run `ignition-lint check --help` to see which releases this installation includes. A supported signature does not guarantee identical runtime behaviour or installed third-party modules. The 2027 target is a preview.
+
+For 8.1, use the CLI on Perspective views and project script libraries. There is no 8.1 Designer module. The linter skips pre-8.3 aggregate gateway events. Expression signatures are shared across the measured builds. Jython analysis and fix safety still use the 8.3.3 reference, so review fixes on your target runtime.
 
 ## Safe and unsafe fixes
 

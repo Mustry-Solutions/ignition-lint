@@ -90,6 +90,9 @@ pub fn migrate(config: &RuleConfig, source: &Path, registry: &Registry) -> Migra
         }
     }
 
+    // ign-lint can leave generated Pylint scripts next to the project.
+    out.push_str("extend-exclude = [\"/.ignition-lint/debug\", \"/rule_config.json\"]\n");
+
     // Rules ign-lint ran that are not in ignition-lint's default set.
     let mut extend_select: Vec<RuleCode> = Vec::new();
     for codes in resolved.rule_map.values() {
