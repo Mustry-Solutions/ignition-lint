@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [rule reference](https://iglint.mustrysolutions.com/reference/rules/) first: the rule may already exist, perhaps disabled by default.
+        Check the [rule reference](https://ignition-lint.mustrysolutions.com/reference/rules/) first: the rule may already exist, perhaps disabled by default.
 
         Do not paste content from customer projects. Use a small, hand-written example.
   - type: textarea

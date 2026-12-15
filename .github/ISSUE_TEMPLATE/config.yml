@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Documentation
-    url: https://iglint.mustrysolutions.com/
+    url: https://ignition-lint.mustrysolutions.com/
     about: Installation, configuration, guides and FAQ.
   - name: Rule reference
-    url: https://iglint.mustrysolutions.com/reference/rules/
+    url: https://ignition-lint.mustrysolutions.com/reference/rules/
     about: What each rule checks, its options and its fixes.
