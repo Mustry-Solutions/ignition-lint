@@ -59,6 +59,6 @@ body:
     attributes:
       label: ignition-lint version
       description: Output of `ignition-lint --version`, or the version of the VS Code extension or Ignition module.
-      placeholder: ignition-lint 0.2.0
+      placeholder: ignition-lint 0.3.0
     validations:
       required: true

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated source builds and gateway integration tests to use Ignition Lint 0.3.0.
+
 ## [0.3.0] - 2026-12-15
 
 ### Changed
