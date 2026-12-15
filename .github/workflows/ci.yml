@@ -250,6 +250,18 @@ jobs:
           fi
           scripts/check-no-leak.sh
 
+  archive-readme:
+    name: archive README
+    # The release turns README.md into the archives' README with this script,
+    # which fails when the header changes shape; find that out here, not at
+    # release time.
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: .github/scripts/plain-readme.sh README.md > /dev/null
+
   vscode:
     name: VS Code extension
     needs: changes
@@ -307,7 +319,7 @@ jobs:
   ci-ok:
     name: CI passed
     if: always()
-    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, vscode, python-package]
+    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, archive-readme, vscode, python-package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
