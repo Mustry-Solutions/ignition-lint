@@ -45,6 +45,7 @@ pub mod mutable_default;
 pub mod perspective_call_off_session_thread;
 pub mod pointless_statement;
 pub mod print_statement;
+pub mod protected_library_access;
 pub mod pylint;
 pub mod raise_string;
 pub mod redefined_builtin;

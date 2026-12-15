@@ -100,6 +100,7 @@ ignition-lint has 111 rules. Rules with *yes* in the Default column run without 
 | [SCR305](SCR305.md) | `unresolved-component-reference` | `getSibling`/`getChild` with a literal name that matches no component | error | yes |  |
 | [SCR306](SCR306.md) | `message-handler-payload-misuse` | Message handler reads a payload key that no sender sends | warning |  |  |
 | [SCR307](SCR307.md) | `redefined-event-handler` | Event script file that rebinds its handler to something Ignition cannot call | error | yes |  |
+| [SCR308](SCR308.md) | `protected-library-access` | Script uses a `_private` name of another project library module | warning |  |  |
 | [SCR900](SCR900.md) | `pylint` | Message reported by pylint | warning |  | sometimes |
 
 ## References (`REF`)
