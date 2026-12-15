@@ -32,22 +32,34 @@ decorator), which is what Jython measures to open and close blocks.
 Continuation lines inside brackets or after a backslash, lines inside a
 multi-line string, comment-only lines and blank lines are not
 indentation and are not reported, so spaces that align a continuation
-line are fine with either style. Scripts that do not parse are not
-checked (`SCR001` reports them).
+line are fine with either style. When a statement's first token
+follows a line that ends with a backslash (`\` alone on a line), Jython
+measures the indentation of that earlier line, so the statement's own
+line is not reported.
+Scripts that do not parse are not checked (`SCR001` reports them).
+
+Ignition 8.3 stores the bodies of Perspective and tag event scripts,
+and writes the bodies of gateway, session and WebDev event files,
+indented with one tab per level, the outermost body level included.
+With `style = "space"` every line of such a body that Ignition wrote is
+reported; use that style for projects that keep their scripts indented
+with spaces everywhere, or limit it to library modules with a
+per-path override.
 
 ## Why is this bad?
 
-The Designer's script editor indents with tabs, so a line indented with
-spaces usually comes from code pasted from elsewhere, and the same
-script ends up indented two ways.
+A script indented two ways is harder to read and to edit, and the
+indentation changes back and forth in version control as developers
+with different editors touch it.
 
 A mix is also a hazard. Jython 2.7, like Python 2, accepts tabs and
 spaces in the same block and reads a tab as advancing to the next
-multiple of 8 columns (verified on Ignition 8.3.3 and 8.3.11). An
-editor that shows a tab narrower than 8 columns then shows the code
-nested differently from how it runs: below, `return result` is inside
-the loop for Jython (the function returns after the first row), while an
-editor with 4-column tabs shows it after the loop.
+multiple of 8 columns, measured with the Jython of Ignition 8.3.3 and
+8.3.11: the example below runs and returns 1 for `[1, 2, 3]`. An
+editor that shows a tab narrower than 8 columns shows the code nested
+differently from how it runs: `return result` is inside the loop for
+Jython (the function returns after the first row), while an editor with
+4-column tabs shows it after the loop.
 
 ## Example
 
@@ -135,7 +147,7 @@ impl ScriptRule for IndentationStyle {
         }
         let style = cx.options::<Options>().style;
         let source: &str = &unit.script.source;
-        for range in statement_indents(unit.parsed, source) {
+        for range in statement_indents(source) {
             if in_header(unit, range) {
                 continue;
             }
@@ -170,7 +182,7 @@ impl ScriptRule for IndentationStyle {
 /// logical line (the token after a `NEWLINE`), when that is all Jython read
 /// there. Continuation lines and lines inside strings start no logical
 /// line; comment-only and blank lines produce no token.
-fn statement_indents(parsed: &ignition_lint_python::Parsed, source: &str) -> Vec<TextRange> {
+fn statement_indents(source: &str) -> Vec<TextRange> {
     let (tokens, _) = ignition_lint_python::tokenize(source);
     let mut out = Vec::new();
     // Where the text of the next logical line starts, once a `NEWLINE`
@@ -196,19 +208,24 @@ fn statement_indents(parsed: &ignition_lint_python::Parsed, source: &str) -> Vec
                 .and_then(|before| before.rfind('\n'))
                 .map_or(0, |i| i + 1),
         );
-        if line_start >= start {
+        if after > line_start || line_start >= start {
             continue;
         }
         let range = TextRange::new(line_start, start);
-        // Text that Jython's lexer drops (an unterminated string, a stray
-        // backslash or line break) between the previous logical line and
-        // this token means the indentation Jython measured is not this
-        // line's leading whitespace: stay silent.
-        let dropped = parsed
-            .dropped
-            .iter()
-            .any(|d| d.range.start() >= after && d.range.start() < start);
-        if dropped
+        // Jython measures the whitespace at the start of the first line it
+        // reads after a `NEWLINE`. When a line before this token's line is
+        // read too (a backslash continuation, or text the lexer drops such
+        // as an unterminated string), it measured that line, not this one:
+        // stay silent. Only blank and comment-only lines are skipped.
+        let skipped_only_blank_and_comment_lines = TextRange::new(after, line_start)
+            .slice(source)
+            .split_terminator('\n')
+            .all(|line| {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                let rest = line.trim_start_matches([' ', '\t', '\x0c']);
+                rest.is_empty() || rest.starts_with('#')
+            });
+        if !skipped_only_blank_and_comment_lines
             || !range
                 .slice(source)
                 .bytes()
@@ -354,6 +371,25 @@ mod tests {
         }
     }
 
+    /// Jython measures the indentation before a backslash continuation,
+    /// not the indentation of the line it continues on. Verified with the
+    /// run oracle on Ignition 8.3.3's Jython: the first script runs (the
+    /// tab is the indentation), and with four spaces before the backslash
+    /// under an eight-column block it fails with "unindent does not match
+    /// any outer indentation level".
+    #[test]
+    fn indentation_before_a_backslash_line_is_what_counts() {
+        let code = "def f():\n\tx = 1\n\t\\\n    y = 2\n\treturn x\n";
+        assert!(library("m", code).lint(&["SCR001"]).is_empty());
+        assert!(lint_module("SCR125", code).is_empty());
+        // Blank and comment lines before a statement do not hide it.
+        let code = "def f():\n\tx = 1\n\n    # note \\\n        y = 2\n";
+        assert_eq!(
+            lines(&lint_module("SCR125", code)),
+            [(5, "        ".to_owned())]
+        );
+    }
+
     #[test]
     fn invalid_style_is_a_config_error() {
         let f = library("m", "def f():\n    x = 1\n");
@@ -388,6 +424,16 @@ mod tests {
             ),
             ["        "]
         );
+        // `style = "space"` reports every tab-indented line of a body as
+        // Ignition stores it, the outermost level included; a body
+        // indented with spaces is clean.
+        let stored = "\tif self.x \u{3d}\u{3d} 1:\n\t\tself.y \u{3d} 2\n\tself.z \u{3d} 3";
+        let d = view(ViewScript::Action, stored).lint_with(&[("SCR125", "style = \"space\"")]);
+        assert_eq!(decoded_flagged(&d), ["\t", "\t\t", "\t"]);
+        let spaces = "    if self.x \u{3d}\u{3d} 1:\n        self.y \u{3d} 2\n    self.z \u{3d} 3";
+        let f = view(ViewScript::Action, spaces);
+        assert!(f.lint_with(&[("SCR125", "style = \"space\"")]).is_empty());
+        assert_eq!(f.lint(&["SCR125"]).len(), 3);
         // The body of a canonical event file is checked; its header is not.
         let d =
             gateway_timer("def handleTimerEvent():\n\tx = 1\n        y = 2\n").lint(&["SCR125"]);
