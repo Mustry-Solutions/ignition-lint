@@ -76,7 +76,7 @@ What it does:
 
 - Each ign-lint rule becomes its ignition-lint rule with the same options and severity. Most ign-lint rules default to `error` where the ignition-lint rule defaults to `warning`, so the migrated file sets `severity = "error"` for them, and the build fails on the same findings as before.
 - Disabling `PylintScriptRule` disables the native `SCR` rules it maps to, so the migrated configuration reports what ign-lint did. Remove those `enabled = false` entries to get ignition-lint's script checks, which is the main reason to switch.
-- ign-lint lints only `view.json` files, so the rules it runs on top of ignition-lint's defaults are selected for views only, in an `[[overrides]]` entry with `files = ["**/view.json"]`. Library modules, gateway events and WebDev scripts get ignition-lint's native rules. Move a rule out of that entry (into `extend-select`) to run it everywhere.
+- ign-lint lints only `view.json` files, so the rules it runs on top of ignition-lint's defaults are selected for views only, in an `[[overrides]]` entry with `files = ["**/view.json"]`. Library modules, gateway events and WebDev scripts get ignition-lint's native rules. Move a rule out of that entry (into `extend-select`) to run it everywhere. `ignition-lint check` with a `rule_config.json` uses the same scope.
 - If an ign-lint whitelist exists (`.ignition-lint-whitelist.txt` or `.whitelist.txt` next to the configuration, or `--whitelist FILE`), the whitelisted files' current findings go into a [baseline](/guides/baseline/) instead. Those files are linted from now on, and only their new findings fail.
 
 Then write the files and gate on `ignition-lint check`:
