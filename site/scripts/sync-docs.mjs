@@ -5,13 +5,15 @@
 //   -> src/content/docs/reference/rules/, plus the rules overview page;
 // * docs/compat/ign-lint-differences.md -> reference/ign-lint-differences.md;
 // * docs/internal/fix-safety.md -> internals/fix-safety.md;
-// * CHANGELOG.md -> project/changelog.md.
+// * CHANGELOG.md -> project/changelog.md;
+// * docs/assets/social-preview.png -> public/social-preview.png, the image
+//   that link previews show.
 //
 // The copies are gitignored: edit the sources, never the copies. Links
 // between those files become site links; links to other repository files
 // point to GitHub.
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -187,5 +189,7 @@ for (const doc of documents) {
 			sourceNote(doc.repoPath, 'Copied from the repository when the site is built.'),
 	);
 }
+
+copyFileSync(join(REPO_ROOT, 'docs', 'assets', 'social-preview.png'), join(SITE_DIR, 'public', 'social-preview.png'));
 
 console.log(`sync-docs: ${count} rule pages, the rules overview and ${documents.length} documents`);
