@@ -7,6 +7,19 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Fixed
+
+- `TAG004` checks each tag against the historian providers and database
+  connections of its own gateway (the collections in the same
+  `config/resources/` directory), not against those of every gateway in
+  the workspace: a tag that names a provider only another gateway has is
+  reported, and a gateway without historian providers is not checked.
+- `TAG004` checks a UDT member, or a member override of a UDT instance,
+  that sets `historyProvider` but takes `historyEnabled` from the UDT
+  definitions (its definition, the parent definitions and the definitions
+  of the nested instances it lies in). Such an override is the usual way
+  to change where a member's history goes, and was skipped before.
+
 ## [0.2.0] - 2026-12-09
 
 ### Changed

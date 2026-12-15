@@ -13,7 +13,7 @@ use crate::summary::{
     DynamicReferences, Facts, MessageTarget, NamedQueryFacts, ResourceSummary, SessionFacts,
     StyleClassFacts, TagFacts, UnknownSite, ViewFacts,
 };
-use crate::tags::TagType;
+use crate::tags::{TagType, definition_path};
 use crate::view::SESSION_PROPS;
 use crate::workspace::{Container, Existence, Workspace};
 
@@ -203,6 +203,87 @@ struct ProviderData {
     has_definitions: bool,
 }
 
+/// What a UDT definition says about the history of its members.
+#[derive(Debug, Default)]
+struct UdtHistory {
+    /// `typeId` of the parent definition.
+    parent: Option<String>,
+    /// Lowercase member path -> `historyEnabled` (`None` when not a literal
+    /// boolean).
+    members: FxHashMap<String, Option<bool>>,
+    /// Nested UDT instance members (lowercase relative path, type id).
+    member_instances: Vec<(String, String)>,
+}
+
+/// The history facts of one gateway: the collections in one directory
+/// (`config/resources/`).
+#[derive(Debug, Default)]
+struct GatewayData {
+    history_providers: FxHashSet<String>,
+    has_history_providers: bool,
+    databases: FxHashSet<String>,
+    /// (lowercase provider, lowercase definition path) -> history facts;
+    /// `None` when more than one collection of the gateway defines it.
+    udts: FxHashMap<(String, String), Option<UdtHistory>>,
+}
+
+impl GatewayData {
+    /// Adds the `historyEnabled` values the definitions set for `member`
+    /// of definition `type_id` (its own, its parents' and those of the
+    /// nested instances it lies in) to `out`. False when a definition is
+    /// missing or ambiguous, a value is not a literal boolean, or the
+    /// definitions form a cycle.
+    fn collect_history(
+        &self,
+        provider: &str,
+        type_id: &str,
+        member: &str,
+        stack: &mut Vec<(String, String, String)>,
+        out: &mut Vec<bool>,
+    ) -> bool {
+        let (named, path) = definition_path(type_id);
+        let key = (named.map_or_else(|| provider.to_owned(), fold), fold(path));
+        let Some(Some(udt)) = self.udts.get(&key) else {
+            return false;
+        };
+        let visit = (key.0.clone(), key.1.clone(), member.to_owned());
+        if stack.contains(&visit) || stack.len() > 32 {
+            return false;
+        }
+        stack.push(visit);
+        let complete = self.collect_from(udt, &key.0, member, stack, out);
+        stack.pop();
+        complete
+    }
+
+    fn collect_from(
+        &self,
+        udt: &UdtHistory,
+        provider: &str,
+        member: &str,
+        stack: &mut Vec<(String, String, String)>,
+        out: &mut Vec<bool>,
+    ) -> bool {
+        match udt.members.get(member) {
+            Some(Some(v)) => out.push(*v),
+            Some(None) => return false,
+            None => {}
+        }
+        for (rel, type_id) in &udt.member_instances {
+            if let Some(rest) = member.strip_prefix(rel.as_str())
+                && let Some(rest) = rest.strip_prefix('/')
+                && !self.collect_history(provider, type_id, rest, stack, out)
+            {
+                return false;
+            }
+        }
+        match &udt.parent {
+            Some(parent) => self.collect_history(provider, parent, member, stack, out),
+            None => true,
+        }
+    }
+}
+
 /// Cross-resource facts of a workspace.
 #[derive(Debug)]
 pub struct ProjectIndex<'w> {
@@ -214,6 +295,9 @@ pub struct ProjectIndex<'w> {
     opaque_providers: FxHashSet<String>,
     history_providers: FxHashSet<String>,
     has_history_providers: bool,
+    /// The gateway of each collection, by collection index.
+    gateway_of: Vec<usize>,
+    gateways: Vec<GatewayData>,
     theme_classes: FxHashSet<String>,
     has_themes: bool,
     databases: FxHashSet<String>,
@@ -383,6 +467,8 @@ impl<'w> ProjectIndex<'w> {
             opaque_providers: FxHashSet::default(),
             history_providers: FxHashSet::default(),
             has_history_providers: false,
+            gateway_of: Vec::new(),
+            gateways: Vec::new(),
             theme_classes: FxHashSet::default(),
             has_themes: false,
             first_unknown: None,
@@ -496,10 +582,28 @@ impl<'w> ProjectIndex<'w> {
 
     fn build_gateway(&mut self) {
         let ws = self.ws;
+        // Collections in one directory belong to one gateway.
+        let mut dirs: Vec<&std::path::Path> = Vec::new();
+        for c in &ws.collections {
+            let dir = c.dir.parent().unwrap_or(&c.dir);
+            let g = match dirs.iter().position(|d| *d == dir) {
+                Some(g) => g,
+                None => {
+                    dirs.push(dir);
+                    self.gateways.push(GatewayData::default());
+                    dirs.len() - 1
+                }
+            };
+            self.gateway_of.push(g);
+        }
         for r in &ws.resources {
-            if !matches!(r.container, Container::Collection(_)) || r.manifest.missing {
+            let Container::Collection(cid) = r.container else {
+                continue;
+            };
+            if r.manifest.missing {
                 continue;
             }
+            let gateway = &mut self.gateways[self.gateway_of[cid.index()]];
             match r.kind {
                 ResourceKind::TagProvider => {
                     let provider = fold(&r.path);
@@ -521,10 +625,13 @@ impl<'w> ProjectIndex<'w> {
                 ResourceKind::HistorianProvider => {
                     self.has_history_providers = true;
                     self.history_providers.insert(fold(r.name()));
+                    gateway.has_history_providers = true;
+                    gateway.history_providers.insert(fold(r.name()));
                 }
                 ResourceKind::DatabaseConnection => {
                     self.has_databases = true;
                     self.databases.insert(fold(r.name()));
+                    gateway.databases.insert(fold(r.name()));
                 }
                 ResourceKind::TagDefinition | ResourceKind::TagTypeDefinition => {
                     let Some(Facts::Tags(t)) =
@@ -552,6 +659,24 @@ impl<'w> ProjectIndex<'w> {
                         }
                         if t.definitions {
                             if tag.tag_type == TagType::UdtType {
+                                let history = UdtHistory {
+                                    parent: tag.type_id.clone(),
+                                    members: tag
+                                        .member_history
+                                        .iter()
+                                        .map(|(m, v)| (fold(m), *v))
+                                        .collect(),
+                                    member_instances: tag
+                                        .member_instances
+                                        .iter()
+                                        .map(|(m, t)| (fold(m), t.clone()))
+                                        .collect(),
+                                };
+                                gateway
+                                    .udts
+                                    .entry((fold(&t.provider), fold(&tag.path)))
+                                    .and_modify(|u| *u = None)
+                                    .or_insert(Some(history));
                                 provider.udts.insert(
                                     fold(&tag.path),
                                     UdtInfo {
@@ -2221,6 +2346,67 @@ impl<'w> ProjectIndex<'w> {
             Existence::Missing
         } else {
             Existence::Unknown
+        }
+    }
+
+    /// The gateway of a resource of a collection.
+    fn gateway(&self, resource: ResourceId) -> Option<&GatewayData> {
+        let Container::Collection(cid) = self.ws.resource(resource).container else {
+            return None;
+        };
+        self.gateways.get(*self.gateway_of.get(cid.index())?)
+    }
+
+    /// Whether a historian provider (or a database connection, which serves
+    /// as a SQL historian) exists on the gateway of `resource`: in a
+    /// collection in the same directory as the resource's collection.
+    /// `Unknown` unless that gateway configures historian providers.
+    pub fn gateway_history_provider(&self, resource: ResourceId, name: &str) -> Existence {
+        let Some(gateway) = self.gateway(resource) else {
+            return Existence::Unknown;
+        };
+        let key = fold(name);
+        if gateway.history_providers.contains(&key) || gateway.databases.contains(&key) {
+            Existence::Exists
+        } else if gateway.has_history_providers {
+            Existence::Missing
+        } else {
+            Existence::Unknown
+        }
+    }
+
+    /// Whether member `member` (a path relative to the definition) of the
+    /// UDT definition `type_id` has history enabled by the definitions of
+    /// the gateway of `resource`, for a member that does not set
+    /// `historyEnabled` itself. `type_id` names a definition of `provider`
+    /// unless it names its own provider (`[p]_types_/A`). The definition,
+    /// its parents and the definitions of the nested instances the member
+    /// lies in are read; `Some(false)` when none sets it (Ignition's
+    /// default). `None` when they disagree, a definition is missing, more
+    /// than one collection of the gateway defines it, or a value is not a
+    /// literal boolean.
+    pub fn udt_member_history_enabled(
+        &self,
+        resource: ResourceId,
+        provider: &str,
+        type_id: &str,
+        member: &str,
+    ) -> Option<bool> {
+        let gateway = self.gateway(resource)?;
+        let mut values = Vec::new();
+        if !gateway.collect_history(
+            &fold(provider),
+            type_id,
+            &fold(member),
+            &mut Vec::new(),
+            &mut values,
+        ) {
+            return None;
+        }
+        match values.split_first() {
+            None => Some(false),
+            Some((first, rest)) if rest.iter().all(|v| v == first) => Some(*first),
+            Some(_) => None,
         }
     }
 
