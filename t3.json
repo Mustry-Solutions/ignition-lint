@@ -1,0 +1,40 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": ".t3/icon.svg",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Check",
+      "command": "cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings",
+      "icon": "test"
+    },
+    {
+      "name": "Format",
+      "command": "cargo fmt --all",
+      "icon": "lint"
+    },
+    {
+      "name": "Build module",
+      "command": "cd editors/ignition && { [ -f gradle.properties ] || cp gradle.properties.template gradle.properties; } && ./gradlew build",
+      "icon": "build"
+    },
+    {
+      "name": "Dev gateway",
+      "command": "cd editors/ignition/docker && docker compose up -d",
+      "icon": "play",
+      "previewUrl": "https://ignition-lint.localtest.me"
+    },
+    {
+      "name": "Docs site",
+      "command": "cd site && npm ci && npm run dev",
+      "icon": "play",
+      "previewUrl": "http://localhost:4321/"
+    },
+    {
+      "name": "Clean Rust build",
+      "command": "cargo clean",
+      "icon": "configure",
+      "runOnSettle": true
+    }
+  ]
+}
