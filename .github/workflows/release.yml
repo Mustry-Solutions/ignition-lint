@@ -179,7 +179,8 @@ jobs:
           lipo -info bin/ignition-lint-macos
           package() { # name, binary, format
             mkdir "dist/$1"
-            cp LICENSE-MIT LICENSE-APACHE NOTICE README.md "dist/$1/"
+            cp LICENSE-MIT LICENSE-APACHE NOTICE "dist/$1/"
+            .github/scripts/plain-readme.sh README.md > "dist/$1/README.md"
             if [ "$3" = zip ]; then
               cp "$2" "dist/$1/ignition-lint.exe"
               (cd dist && zip -qr "$1.zip" "$1")
