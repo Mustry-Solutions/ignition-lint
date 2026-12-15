@@ -10,7 +10,7 @@
 <p>
   <a href="https://github.com/Mustry-Solutions/ignition-lint/actions/workflows/ci.yml"><img src="https://github.com/Mustry-Solutions/ignition-lint/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Mustry-Solutions/ignition-lint/releases/latest"><img src="https://img.shields.io/github/v/release/Mustry-Solutions/ignition-lint" alt="Latest release"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint"><img src="https://img.shields.io/visual-studio-marketplace/i/mustry-solutions.ignition-lint?label=VS%20Code%20installs" alt="VS Code Marketplace installs"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC" alt="VS Code Marketplace"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
   <a href="https://iglint.mustrysolutions.com/"><img src="https://img.shields.io/badge/docs-iglint.mustrysolutions.com-blue" alt="Documentation"></a>
 </p>
@@ -42,18 +42,6 @@ auto-fixes, a language server for editors, and a compatibility mode for
 | Cross-resource references | Views, named queries, library functions, message types, style classes, page URLs, parent projects |
 | Tags and gateway resources | UDT types and parameters, tag paths, alarm bindings, history providers |
 
-## Why
-
-* **Correct.** The parser accepts exactly what Ignition's Jython 2.7 accepts;
-  `system.*` functions, expression functions and components come from a real
-  8.3 gateway. A false positive is a bug.
-* **Precise.** Every finding has an exact location, also inside scripts and
-  expressions embedded in JSON.
-* **Project-aware.** References are checked across the whole project,
-  including inherited projects.
-* **Fast.** Files are parsed once, in parallel, and results are cached
-  ([benchmarks](bench/README.md)).
-
 ## Installation
 
 * **Prebuilt binary.** The [latest release](https://github.com/Mustry-Solutions/ignition-lint/releases/latest)
@@ -66,7 +54,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
   ```
 
 * **Cargo** (Rust 1.90 or newer):
-  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint`
+  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.2.0 ignition-lint`
 * **VS Code extension** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint)
   (`code --install-extension mustry-solutions.ignition-lint`), with the binary
   for every platform inside. Releases also attach `ignition-lint-vscode.vsix`.
@@ -91,18 +79,21 @@ ignition-lint check --fix          # apply safe fixes
 ignition-lint rule SCR101          # explain a rule
 ```
 
-```text
-projects/fixture-hmi/com.inductiveautomation.perspective/views/Main/Overview/view.json:85:43: BIND004 [warning] `now` polls every 1000 ms, faster than the minimum of 10000 ms
-   |
-85 |                 "expression": "dateFormat(now(1000), \"HH:mm:ss\")"
-   |                                           ^^^
-   |
-   = note: at root/Clock.props.text@binding
-```
-
 It exits with `1` when a finding reaches the `--error-on` level (default
-`warning`), and `2` on usage or configuration errors. See the
+`warning`), and `2` on usage, configuration or internal errors. See the
 [CLI reference](https://iglint.mustrysolutions.com/reference/cli/).
+
+## Why
+
+* **Correct.** The parser accepts exactly what Ignition's Jython 2.7 accepts;
+  `system.*` functions, expression functions and components come from a real
+  8.3 gateway. A false positive is a bug.
+* **Precise.** Every finding has an exact location, also inside scripts and
+  expressions embedded in JSON.
+* **Project-aware.** References are checked across the whole project,
+  including inherited projects.
+* **Fast.** Files are parsed once, in parallel, and results are cached
+  ([benchmarks](bench/README.md)).
 
 ## Configuration
 
@@ -132,7 +123,7 @@ In GitHub Actions, with annotations on the pull request:
 ```yaml
 - name: Install ignition-lint
   run: |
-    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/latest/download/ignition-lint-linux-x64.tar.gz \
+    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.2.0/ignition-lint-linux-x64.tar.gz \
       | tar -xz -C "$RUNNER_TEMP"
     echo "$RUNNER_TEMP/ignition-lint-linux-x64" >> "$GITHUB_PATH"
 - run: ignition-lint check --output-format github
@@ -152,8 +143,8 @@ repos:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
 
-The hook builds from source on first use, which needs a Rust toolchain. A drop-in `ign-lint`
-hook replaces ign-lint's own. See the
+The hook builds from source on first use, which needs a Rust toolchain.
+A drop-in `ign-lint` hook replaces ign-lint's own. See the
 [pre-commit guide](https://iglint.mustrysolutions.com/guides/pre-commit/).
 
 ## Migrating from ign-lint
