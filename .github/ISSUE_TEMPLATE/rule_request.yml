@@ -1,0 +1,50 @@
+name: Rule request
+description: Suggest a new rule, or a new option for an existing rule.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [rule reference](https://iglint.mustrysolutions.com/reference/rules/) first: the rule may already exist, perhaps disabled by default.
+
+        Do not paste content from customer projects. Use a small, hand-written example.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would the rule catch?
+      description: What goes wrong in Ignition when the code has this problem?
+    validations:
+      required: true
+  - type: textarea
+    id: bad
+    attributes:
+      label: Example of bad code
+      description: A view.json fragment, script or expression the rule should report.
+    validations:
+      required: true
+  - type: textarea
+    id: good
+    attributes:
+      label: Example of good code
+      description: The same example written correctly, which the rule should not report.
+    validations:
+      required: true
+  - type: dropdown
+    id: fix
+    attributes:
+      label: Could it be fixed automatically?
+      options:
+        - "Yes, always"
+        - "Yes, in some cases"
+        - "No"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: related
+    attributes:
+      label: Related ign-lint or pylint rule
+      description: If another tool has a similar rule, name it.
+      placeholder: pylint W0612 unused-variable
+    validations:
+      required: false

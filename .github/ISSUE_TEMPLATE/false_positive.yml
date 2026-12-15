@@ -1,0 +1,64 @@
+name: False positive or missed finding
+description: A rule reports code that is correct, or does not report a real problem.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A false positive is a bug. Thanks for reporting it.
+
+        Do not paste content from customer projects. Reduce the problem to a small, hand-written example.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - False positive (reported, but the code is correct)
+        - Missed finding (not reported, but the code is wrong)
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule code
+      description: The rule that reported it, or the rule you expected to report it.
+      placeholder: SCR101
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: The finding as printed
+      description: Copy the finding from the output. Leave empty for a missed finding.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Smallest snippet that shows it
+      description: The smallest view.json, script or expression that triggers the finding (or should). Say where it lives in the project, for example a project library script or a binding on a Perspective component.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the result is wrong
+      description: For example, Ignition accepts the code and runs it, or the reference exists in a parent project.
+    validations:
+      required: true
+  - type: input
+    id: ignition-version
+    attributes:
+      label: Ignition version
+      placeholder: "8.3.3"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ignition-lint version
+      description: Output of `ignition-lint --version`, or the version of the VS Code extension or Ignition module.
+      placeholder: ignition-lint 0.2.0
+    validations:
+      required: true

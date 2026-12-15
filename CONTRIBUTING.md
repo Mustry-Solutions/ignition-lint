@@ -4,6 +4,11 @@ Thanks for helping. Read [DESIGN.md](DESIGN.md) first: it is the contract
 between the crates, and its principles (no false positives, exact Jython,
 byte-exact fixes, precise locations, no customer data) decide most reviews.
 
+Report bugs, false positives and rule ideas with the
+[issue forms](https://github.com/Mustry-Solutions/ignition-lint/issues/new/choose),
+and security problems as described in [SECURITY.md](SECURITY.md). Everyone
+taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Setup
 
 * Rust: the toolchain pinned in `rust-toolchain.toml` is installed
