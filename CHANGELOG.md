@@ -7,6 +7,15 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Added
+
+- Releases sign the Windows binary with Mustry Solutions BV's code signing
+  certificate, in the zip, the VS Code extension, the PyPI wheel and the
+  Ignition modules, and attest the provenance of every release file and PyPI
+  wheel, which
+  `gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`
+  checks.
+
 ### Fixed
 
 - `TAG004` checks each tag against the historian providers and database
