@@ -92,6 +92,7 @@ ignition-lint has 111 rules. Rules with *yes* in the Default column run without 
 | [SCR204](SCR204.md) | `deprecated-system-function` | Deprecated `system.*` function | warning | yes |  |
 | [SCR205](SCR205.md) | `wrong-scope-system-function` | `system.*` function not available where the script runs | error | yes |  |
 | [SCR206](SCR206.md) | `legacy-script-prefix` | `project.`, `shared.` or `app.` prefix that does not exist in 8.3 | error | yes | sometimes |
+| [SCR207](SCR207.md) | `perspective-call-off-session-thread` | `system.perspective.*` call without `sessionId` in a function that runs on a background thread | warning | yes |  |
 | [SCR301](SCR301.md) | `invalid-event-script-header` | Event script file whose first line is not the canonical header | error | yes | sometimes |
 | [SCR302](SCR302.md) | `sleep-in-event-script` | `time.sleep` or `Thread.sleep` in a Perspective event script | warning | yes |  |
 | [SCR303](SCR303.md) | `module-level-side-effect` | Library module calls `system.*` or does I/O when it is imported | warning | yes |  |

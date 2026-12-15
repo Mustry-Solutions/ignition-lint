@@ -42,6 +42,7 @@ pub mod literal_identity;
 pub mod message_handler_payload_misuse;
 pub mod module_level_side_effect;
 pub mod mutable_default;
+pub mod perspective_call_off_session_thread;
 pub mod pointless_statement;
 pub mod print_statement;
 pub mod pylint;

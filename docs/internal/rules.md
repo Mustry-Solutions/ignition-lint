@@ -131,6 +131,7 @@ Jython builtins).
 | SCR204 | deprecated-system-function | W | yes | - | Deprecated function in the script's scope (library modules: in every scope), with replacement when known. |
 | SCR205 | wrong-scope-system-function | E | yes | - | Member not available in the scope where the script runs (`system.gui.*` in Perspective, gateway-only functions in Vision Client scripts), and `system.perspective.*` functions with a `sessionId` parameter called without it in gateway events, WebDev and tag scripts (no current session). Library modules are not reported. |
 | SCR206 | legacy-script-prefix | E | yes | U | `project.`, `shared.` or `app.` prefixes (unbound) do not exist in 8.3. Fix removes the prefix when the next name is a top-level library package of the project. |
+| SCR207 | perspective-call-off-session-thread | W | yes | - | `system.perspective.*` function with a `sessionId` parameter called without it (positionally or by keyword), or `getProjectInfo`, in a function that runs on a background thread: a `lambda` or a single plain `def`/`name = lambda` passed to `system.util.invokeAsynchronous` (or to a library helper listed in option `async-callbacks`), and the functions of the same script it calls. Fails with "No perspective session attached to this thread" (verified on 8.3.3 and 8.3.11). Functions only defined there, other modules' functions, unresolvable callables, `*args`/`**kwargs` calls and `sendMessage` with another literal `scope` are not reported; gateway, WebDev and tag scripts are left to SCR205. |
 
 ### Ignition script context
 

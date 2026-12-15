@@ -101,6 +101,7 @@ rules![
     script::deprecated_system_function,
     script::wrong_scope_system_function,
     script::legacy_script_prefix,
+    script::perspective_call_off_session_thread,
     script::invalid_event_script_header,
     script::sleep_in_event_script,
     script::module_level_side_effect,
