@@ -2,7 +2,7 @@
 
 # Rules
 
-ignition-lint has 111 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
+ignition-lint has 115 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
 
 `ignition-lint rule <CODE>` prints the same documentation in the terminal.
 
