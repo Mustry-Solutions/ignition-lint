@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Changed
 
 - Updated source builds and gateway integration tests to use Ignition Lint 0.2.0.
+- Changed release builds to bundle ignition-lint 0.3.0, whose Windows binary is signed with Mustry Solutions BV's code signing certificate.
 
 ## [0.2.0] - 2026-12-09
 
