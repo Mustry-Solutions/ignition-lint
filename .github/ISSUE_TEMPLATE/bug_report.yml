@@ -41,10 +41,10 @@ body:
     id: command
     attributes:
       label: Command and configuration
-      description: The command you ran and the relevant part of `ignition-lint.toml` (or `pyproject.toml`), if any.
+      description: The command you ran, if any, and the relevant part of `ignition-lint.toml` (or `pyproject.toml`).
       render: shell
     validations:
-      required: true
+      required: false
   - type: textarea
     id: actual
     attributes:
