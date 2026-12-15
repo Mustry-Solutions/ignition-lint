@@ -54,7 +54,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
   ```
 
 * **Cargo** (Rust 1.90 or newer):
-  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.2.0 ignition-lint`
+  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.3.0 ignition-lint`
 * **VS Code extension** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint)
   (`code --install-extension mustry-solutions.ignition-lint`), with the binary
   for every platform inside. Releases also attach `ignition-lint-vscode.vsix`.
@@ -123,7 +123,7 @@ In GitHub Actions, with annotations on the pull request:
 ```yaml
 - name: Install ignition-lint
   run: |
-    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.2.0/ignition-lint-linux-x64.tar.gz \
+    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.3.0/ignition-lint-linux-x64.tar.gz \
       | tar -xz -C "$RUNNER_TEMP"
     echo "$RUNNER_TEMP/ignition-lint-linux-x64" >> "$GITHUB_PATH"
 - run: ignition-lint check --output-format github
@@ -138,7 +138,7 @@ code scanning, GitLab Code Quality, Azure DevOps, JUnit and caching.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint
-    rev: v0.2.0
+    rev: v0.3.0
     hooks:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
