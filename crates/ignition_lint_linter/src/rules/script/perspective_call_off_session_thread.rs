@@ -39,7 +39,12 @@ session attached, so the call fails with `IllegalArgumentException: No
 perspective session attached to this thread.` (verified on Ignition
 8.3.3 and 8.3.11 for `sendMessage`, `navigate` and `closePopup` from a
 view event's `invokeAsynchronous`; `sendMessage` with `sessionId` and
-`pageId` works there).
+`pageId` works there). The other functions with a `sessionId` parameter
+fail the same way: in the 8.3.11 gateway jar, every one of them looks up
+the thread's session when no `sessionId` is given (through
+`operateOnPage`, `operateOnSession` or `operateOnView`, or `getSession`
+for `isAuthorized`, `closeSession` and `vibrateDevice`), and
+`print(destination='gateway')` also looks up the page first.
 
 The functions checked are those with a `sessionId` parameter
 (`sendMessage`, `navigate`, `openPopup`, `closePopup`, `openDock`,
@@ -152,9 +157,11 @@ fn is_identifier(s: &str) -> bool {
 fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
     let mut async_callbacks = BTreeMap::new();
     for (key, value) in r.table("async-callbacks")? {
-        if !key.split('.').all(is_identifier) {
+        // A library function lives in a module: `package.function` at
+        // least.
+        if !key.contains('.') || !key.split('.').all(is_identifier) {
             return Err(format!(
-                "`async-callbacks` of SCR207: `{key}` is not a dotted library function path"
+                "`async-callbacks` of SCR207: `{key}` is not a library function path (`package.module.function`)"
             ));
         }
         let names = value
@@ -163,6 +170,11 @@ fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
             .ok_or_else(|| {
                 format!("`async-callbacks` of SCR207: the value of `{key}` must be an array of parameter names")
             })?;
+        if names.is_empty() {
+            return Err(format!(
+                "`async-callbacks` of SCR207: `{key}` lists no parameter names, so it never matches"
+            ));
+        }
         async_callbacks.insert(key, names.into_iter().map(str::to_owned).collect());
     }
     Ok(Box::new(Options { async_callbacks }))
@@ -726,6 +738,29 @@ mod tests {
             let values = crate::rules::test_support::options_from_toml(bad);
             assert!(
                 parse_options(&OptionReader::new(&META, &values)).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn option_entries_that_can_never_match() {
+        use super::{META, parse_options};
+        use crate::options::OptionReader;
+        for (bad, error) in [
+            (
+                r#"async-callbacks = { "run" = ["work"] }"#,
+                "`async-callbacks` of SCR207: `run` is not a library function path (`package.module.function`)",
+            ),
+            (
+                r#"async-callbacks = { "shop.run" = [] }"#,
+                "`async-callbacks` of SCR207: `shop.run` lists no parameter names, so it never matches",
+            ),
+        ] {
+            let values = crate::rules::test_support::options_from_toml(bad);
+            assert_eq!(
+                parse_options(&OptionReader::new(&META, &values)).err(),
+                Some(error.to_owned()),
                 "{bad}"
             );
         }
