@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ignition_lint_project::RunScope;
 use ignition_lint_project::library::{LibraryLookup, ParameterKind, SymbolKind};
-use ignition_lint_python::ast::{Expr, ExprCall, Stmt};
+use ignition_lint_python::ast::{Arguments, Expr, ExprCall, Stmt, StmtIf, StmtWhile};
 use ignition_lint_python::visitor::{Visitor, walk_expr, walk_stmt};
 use ignition_lint_python_semantic::{BindingKind, Resolution, SemanticModel};
 use ignition_lint_stubs::Scope;
@@ -68,7 +68,24 @@ Calls in that function's body count, including those in loops,
 conditions and `try` blocks, and so do the calls in the functions it
 calls, when the called name resolves the same way to a function of the
 same script (a nested `def` it calls, or a module-level function of the
-library module): they run on the same thread. Functions, lambdas and
+library module): they run on the same thread. Two kinds of calls in
+these functions are left out. Unreachable calls (after a `return` or
+`raise`) never run. Calls under a test that reads one of the function's
+own parameters run only for some callers: in an `if` or `while`, in
+`x if test else y`, or after that operand of `and` / `or`. Also left out
+is the rest of the block after such an `if` or `while` that can `return`
+or `raise`. This keeps quiet on a helper that passes `sessionId` when it
+is given one and calls without it otherwise:
+
+```python
+def notify(msg, sessionId=None):
+    if sessionId is None:
+        system.perspective.sendMessage("note", {"msg": msg})
+    else:
+        system.perspective.sendMessage("note", {"msg": msg}, sessionId=sessionId)
+```
+
+Functions, lambdas and
 generator expressions that it only defines are not followed (they run
 only if and when something calls them), nor are functions of other
 library modules. A call that unpacks `**kwargs` or
@@ -219,6 +236,11 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
 
         // A function the background function calls runs on the same
         // thread: follow calls of functions of this script, once each.
+        let unreachable: FxHashSet<TextRange> = model
+            .unreachable_statements()
+            .iter()
+            .map(|(s, _)| s.range())
+            .collect();
         let mut seen: FxHashSet<TextRange> = FxHashSet::default();
         let mut found: Vec<(TextRange, String, TextRange)> = Vec::new();
         let mut work: Vec<(Body<'_>, &Background<'_>)> = background
@@ -230,10 +252,8 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
             if !seen.insert(body.range()) {
                 continue;
             }
-            let mut calls = Vec::new();
-            body.visit(&mut Calls(&mut calls));
             let mut called = Vec::new();
-            for call in calls {
+            for call in body.calls(&unreachable) {
                 if let Some(message) = problem(model, call, &b.runner) {
                     found.push((call.range, message, b.callable.range()));
                 } else if let Some(callee) = resolve_callable(cx, unit, model, &call.func) {
@@ -333,22 +353,46 @@ fn helper_callables<'s>(
 
 /// The code a background function runs.
 enum Body<'s> {
-    Def(&'s [Stmt], TextRange),
-    Lambda(&'s Expr, TextRange),
+    Def(&'s [Stmt], &'s Arguments, TextRange),
+    Lambda(&'s Expr, &'s Arguments, TextRange),
 }
 
 impl<'s> Body<'s> {
     fn range(&self) -> TextRange {
         match self {
-            Body::Def(_, r) | Body::Lambda(_, r) => *r,
+            Body::Def(_, _, r) | Body::Lambda(_, _, r) => *r,
         }
     }
 
     fn visit(&self, v: &mut impl Visitor<'s>) {
         match self {
-            Body::Def(body, _) => body.iter().for_each(|s| v.visit_stmt(s)),
-            Body::Lambda(e, _) => v.visit_expr(e),
+            Body::Def(body, ..) => body.iter().for_each(|s| v.visit_stmt(s)),
+            Body::Lambda(e, ..) => v.visit_expr(e),
         }
+    }
+
+    /// The calls that run when the function is called, whatever it is
+    /// given: not those after a statement that ends the code, nor those
+    /// under a test of the function's own parameters.
+    fn calls(&self, unreachable: &FxHashSet<TextRange>) -> Vec<&'s ExprCall> {
+        let args: &'s Arguments = match self {
+            Body::Def(_, a, _) | Body::Lambda(_, a, _) => a,
+        };
+        let mut params = Vec::new();
+        args.args.iter().for_each(|a| param_names(a, &mut params));
+        params.extend(args.vararg.iter().chain(&args.kwarg).map(|n| n.as_str()));
+        let mut calls = Calls {
+            out: Vec::new(),
+            params: &params,
+            unreachable,
+        };
+        match self {
+            Body::Def(body, ..) => {
+                calls.block(body);
+            }
+            Body::Lambda(e, ..) => calls.visit_expr(e),
+        }
+        calls.out
     }
 
     /// Whether calling the function runs none of it: it is a generator.
@@ -368,7 +412,7 @@ fn resolve_callable<'s>(
     callable: &'s Expr,
 ) -> Option<Body<'s>> {
     let body = match callable {
-        Expr::Lambda(l) => Body::Lambda(&l.body, l.range),
+        Expr::Lambda(l) => Body::Lambda(&l.body, &l.args, l.range),
         Expr::Name(n) => {
             let r = model.reference_at(n.range)?;
             if !matches!(
@@ -398,10 +442,10 @@ fn resolve_callable<'s>(
                 (BindingKind::FunctionDef, Some(Stmt::FunctionDef(f)), _)
                     if f.decorator_list.is_empty() =>
                 {
-                    Body::Def(&f.body, f.range)
+                    Body::Def(&f.body, &f.args, f.range)
                 }
                 (BindingKind::Assignment, _, Some(Expr::Lambda(l))) if !b.unpacked => {
-                    Body::Lambda(&l.body, l.range)
+                    Body::Lambda(&l.body, &l.args, l.range)
                 }
                 _ => return None,
             }
@@ -442,22 +486,171 @@ fn problem(model: &SemanticModel<'_>, call: &ExprCall, runner: &str) -> Option<S
     ))
 }
 
+/// The names a parameter (`a`, or a tuple `(a, b)`) binds.
+fn param_names<'s>(param: &'s Expr, out: &mut Vec<&'s str>) {
+    match param {
+        Expr::Name(n) => out.push(&n.id),
+        Expr::Tuple(t) => t.elts.iter().for_each(|e| param_names(e, out)),
+        _ => {}
+    }
+}
+
 /// Collects the calls a function body makes when it runs: not those in
 /// nested functions, lambdas or generator expressions (decorators,
-/// defaults and a generator expression's first iterable do run).
-struct Calls<'v, 's>(&'v mut Vec<&'s ExprCall>);
+/// defaults and a generator expression's first iterable do run), nor
+/// unreachable ones.
+///
+/// Nor those under a test that reads one of the function's parameters:
+/// the caller chooses that path, as in a helper that passes `sessionId`
+/// when it is given one and calls without it otherwise. After such an
+/// `if` or `while` that may `return` or `raise`, the rest of the block is
+/// skipped too.
+struct Calls<'p, 's> {
+    out: Vec<&'s ExprCall>,
+    params: &'p [&'s str],
+    /// The first statement of each unreachable run.
+    unreachable: &'p FxHashSet<TextRange>,
+}
+
+impl<'s> Calls<'_, 's> {
+    /// Visits a block; false when it may end the function on a path a
+    /// parameter chooses, so that what follows it may not run.
+    fn block(&mut self, body: &'s [Stmt]) -> bool {
+        for stmt in body {
+            if self.unreachable.contains(&stmt.range()) {
+                break;
+            }
+            if !self.stmt(stmt) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Visits `stmt`; false when the rest of its block may not run.
+    fn stmt(&mut self, stmt: &'s Stmt) -> bool {
+        match stmt {
+            Stmt::If(StmtIf {
+                test, body, orelse, ..
+            })
+            | Stmt::While(StmtWhile {
+                test, body, orelse, ..
+            }) => {
+                self.visit_expr(test);
+                if self.reads_param(test) {
+                    return !exits(body) && !exits(orelse);
+                }
+                self.block(body) & self.block(orelse)
+            }
+            Stmt::For(s) => {
+                self.visit_expr(&s.target);
+                self.visit_expr(&s.iter);
+                self.block(&s.body) & self.block(&s.orelse)
+            }
+            Stmt::With(s) => {
+                self.visit_expr(&s.context_expr);
+                if let Some(v) = &s.optional_vars {
+                    self.visit_expr(v);
+                }
+                self.block(&s.body)
+            }
+            Stmt::TryExcept(s) => {
+                let mut rest = self.block(&s.body);
+                for h in &s.handlers {
+                    h.type_
+                        .iter()
+                        .chain(&h.name)
+                        .for_each(|e| self.visit_expr(e));
+                    rest &= self.block(&h.body);
+                }
+                rest & self.block(&s.orelse)
+            }
+            Stmt::TryFinally(s) => self.block(&s.body) & self.block(&s.finalbody),
+            Stmt::ClassDef(s) => {
+                s.decorator_list
+                    .iter()
+                    .chain(&s.bases)
+                    .for_each(|e| self.visit_expr(e));
+                self.block(&s.body)
+            }
+            _ => {
+                not_nested(self, stmt);
+                true
+            }
+        }
+    }
+
+    fn reads_param(&self, expr: &'s Expr) -> bool {
+        let mut reads = ReadsName(self.params, false);
+        reads.visit_expr(expr);
+        reads.1
+    }
+}
 
 impl<'s> Visitor<'s> for Calls<'_, 's> {
     fn visit_stmt(&mut self, stmt: &'s Stmt) {
-        not_nested(self, stmt);
+        self.stmt(stmt);
     }
 
     fn visit_expr(&mut self, expr: &'s Expr) {
-        if let Expr::Call(c) = expr {
-            self.0.push(c);
+        match expr {
+            Expr::Call(c) => {
+                self.out.push(c);
+                walk_expr(self, expr);
+            }
+            // `a and f()`: the operands after one that reads a parameter
+            // run only for some callers.
+            Expr::BoolOp(b) => {
+                for value in &b.values {
+                    self.visit_expr(value);
+                    if self.reads_param(value) {
+                        break;
+                    }
+                }
+            }
+            Expr::IfExp(e) => {
+                self.visit_expr(&e.test);
+                if !self.reads_param(&e.test) {
+                    self.visit_expr(&e.body);
+                    self.visit_expr(&e.orelse);
+                }
+            }
+            _ => not_nested_expr(self, expr),
+        }
+    }
+}
+
+/// Whether an expression reads one of the names.
+struct ReadsName<'p, 's>(&'p [&'s str], bool);
+
+impl<'s> Visitor<'s> for ReadsName<'_, 's> {
+    fn visit_expr(&mut self, expr: &'s Expr) {
+        if let Expr::Name(n) = expr
+            && self.0.contains(&&*n.id)
+        {
+            self.1 = true;
         }
         not_nested_expr(self, expr);
     }
+}
+
+/// Whether a block may `return` or `raise` (in its own code).
+fn exits(body: &[Stmt]) -> bool {
+    struct Exits(bool);
+    impl<'s> Visitor<'s> for Exits {
+        fn visit_stmt(&mut self, stmt: &'s Stmt) {
+            match stmt {
+                Stmt::Return(_) | Stmt::Raise(_) => self.0 = true,
+                Stmt::FunctionDef(_) | Stmt::ClassDef(_) => {}
+                _ => walk_stmt(self, stmt),
+            }
+        }
+
+        fn visit_expr(&mut self, _: &'s Expr) {}
+    }
+    let mut v = Exits(false);
+    body.iter().for_each(|s| v.visit_stmt(s));
+    v.0
 }
 
 /// Whether a function body yields (in its own code).
@@ -603,6 +796,53 @@ mod tests {
     }
 
     #[test]
+    fn helpers_that_branch_on_their_parameters() {
+        let d = lint_module(
+            RULE,
+            "def notify(msg, sessionId\u{3d}None):\n    if sessionId is None:\n        system.perspective.sendMessage('a', {})\n    else:\n        system.perspective.sendMessage('a', {}, sessionId\u{3d}sessionId)\ndef early(sid\u{3d}None):\n    if sid:\n        system.perspective.navigate('/s', sessionId\u{3d}sid)\n        return\n    system.perspective.navigate('/b')\ndef nested(sid):\n    if X:\n        pass\n    elif sid:\n        raise ValueError()\n    system.perspective.refresh()\ndef short(sid):\n    sid or system.perspective.navigate('/c')\n    system.perspective.navigate('/d') if sid is None else None\ndef plain(path):\n    if not path:\n        path \u{3d} '/'\n    system.perspective.navigate(path)\ndef go(sid, flag):\n    def work():\n        notify('m', sid)\n        early(sid)\n        nested(sid)\n        short(sid)\n        plain(None)\n        if flag:\n            system.perspective.openPopup('i', 'V')\n    system.util.invokeAsynchronous(work)\n",
+        );
+        // A test of the helper's own parameter is the caller's choice; a
+        // closure variable's (`flag`) is not.
+        assert_eq!(
+            flagged(&d),
+            [
+                "system.perspective.navigate(path)",
+                "system.perspective.openPopup('i', 'V')",
+            ]
+        );
+    }
+
+    #[test]
+    fn unreachable_calls_are_not_reported() {
+        let d = lint_module(
+            RULE,
+            "def go():\n    def work():\n        system.perspective.navigate('/a')\n        return\n        system.perspective.navigate('/b')\n    system.util.invokeAsynchronous(work)\n    system.util.invokeAsynchronous(lambda: helper())\ndef helper():\n    raise ValueError()\n    system.perspective.refresh()\n",
+        );
+        assert_eq!(flagged(&d), ["system.perspective.navigate('/a')"]);
+    }
+
+    #[test]
+    fn other_library_modules_and_star_imports() {
+        // Functions of another library module are not followed.
+        let f = with_library(
+            library(
+                "shop/util",
+                "def notify():\n    system.perspective.navigate('/a')\n",
+            ),
+            "app/main",
+            "def go():\n    def work():\n        shop.util.notify()\n    system.util.invokeAsynchronous(work)\n",
+        );
+        assert!(f.lint(&[RULE]).is_empty());
+        // `from x import *` can rebind a module-level function.
+        let f = with_library(
+            library("shop/util", "def notify():\n    pass\n"),
+            "app/main",
+            "def work():\n    system.perspective.navigate('/a')\nfrom shop.util import *\ndef go():\n    system.util.invokeAsynchronous(work)\n",
+        );
+        assert!(f.lint(&[RULE]).is_empty());
+    }
+
+    #[test]
     fn nested_functions_are_not_followed() {
         let d = lint_module(
             RULE,
@@ -693,6 +933,23 @@ mod tests {
             messages(&d)[0],
             "`system.perspective.navigate` without `sessionId` fails here: this function runs on a background thread (`shop.ui.background.run`, listed in `async-callbacks`), which has no Perspective session"
         );
+    }
+
+    #[test]
+    fn helpers_reached_through_a_re_export() {
+        // The option names the function where it is defined; scripts call
+        // it through a module that imports it.
+        let f = with_library(
+            with_library(
+                library("shop/ui/background", HELPER),
+                "shop/ui/api",
+                "from shop.ui.background import run\n",
+            ),
+            "app/main",
+            "def click(self):\n    def work():\n        system.perspective.navigate('/a')\n    shop.ui.api.run(self, work)\n",
+        );
+        let d = f.lint_with(&[(RULE, OPTION)]);
+        assert_eq!(flagged(&d), ["system.perspective.navigate('/a')"]);
     }
 
     #[test]
