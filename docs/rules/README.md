@@ -169,3 +169,4 @@ ignition-lint has 111 rules. Rules with *yes* in the Default column run without 
 | [TAG005](TAG005.md) | `invalid-alarm-bind-type` | Alarm property bound with a bind type alarms do not accept | error | yes |  |
 | [TAG006](TAG006.md) | `tag-change-script-paths` | Tag change script without tag paths or with an invalid tag path | error | yes |  |
 | [TAG007](TAG007.md) | `invalid-cron-expression` | Scheduled script with an invalid cron expression | error | yes |  |
+| [TAG008](TAG008.md) | `parent-folder-as-provider` | `{[..]X}` in a tag expression names a provider `..`, not the parent folder | error | yes | sometimes |

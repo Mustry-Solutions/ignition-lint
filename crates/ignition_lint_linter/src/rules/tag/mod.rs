@@ -2,6 +2,7 @@
 
 pub mod alarm_bind_type;
 pub mod invalid_cron;
+pub mod parent_folder_as_provider;
 pub mod tag_change_paths;
 pub mod undefined_udt_parameter;
 pub mod unknown_history_provider;

@@ -218,3 +218,4 @@ Jython builtins).
 | TAG005 | invalid-alarm-bind-type | E | yes | - | Alarm property bound with `parameter` or another type alarms reject. |
 | TAG006 | tag-change-script-paths | E | yes | - | Gateway tag change script with no paths or invalid tag path syntax. |
 | TAG007 | invalid-cron-expression | E | yes | - | Scheduled script with an invalid cron expression. |
+| TAG008 | parent-folder-as-provider | E | yes | U | `{[..]X}` in an expression tag: Ignition reads `[..]` as a provider named `..` (`Bad_NotFound`), not the parent folder; one folder up is `{[.]../X}`. Fix replaces `[..]` with `[.]../`. |

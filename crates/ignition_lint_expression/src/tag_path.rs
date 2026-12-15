@@ -35,7 +35,8 @@ pub struct TagPath {
     pub range: TextRange,
     /// Provider or relative anchor between the brackets: `default`, `~`
     /// (the provider of the context), `.` (the folder of the tag being
-    /// evaluated), `..`, `System`, ... `None` when there are no brackets.
+    /// evaluated), `System`, ... `None` when there are no brackets. `[..]`
+    /// is no anchor: Ignition reads it as a provider named `..` (TAG008).
     pub source: Option<TagPathPart>,
     /// Path components. A component's text includes its array index.
     pub components: Vec<TagPathPart>,
@@ -103,8 +104,10 @@ impl TagPath {
         self.source.as_ref().map(|s| s.text.as_str())
     }
 
-    /// True for relative sources `.`, `..` and `~`, and for paths that
-    /// start with `..` components.
+    /// True for relative sources `.` and `~`, for paths that start with
+    /// `..` components, and for the source `..`, which Ignition reads as a
+    /// provider that never exists (TAG008): treating it as relative keeps
+    /// it from being looked up.
     pub fn is_relative(&self) -> bool {
         matches!(self.source_name(), Some("." | ".." | "~"))
             || self.components.first().is_some_and(|c| c.text == "..")

@@ -128,6 +128,7 @@ rules![
     tag::alarm_bind_type,
     tag::tag_change_paths,
     tag::invalid_cron,
+    tag::parent_folder_as_provider,
     view::invalid_json,
     view::duplicate_component_name,
     view::unknown_component_type,
