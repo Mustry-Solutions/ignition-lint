@@ -157,6 +157,9 @@ pub struct TagFact {
     /// (relative path, the value; `None` when it is not a literal boolean,
     /// such as a parameter binding).
     pub member_history: Vec<(String, Option<bool>)>,
+    /// For UDT definitions: the members that set `valueSource` (relative
+    /// path, the value; `None` when it is not a string).
+    pub member_value_source: Vec<(String, Option<String>)>,
 }
 
 /// How a message is sent.
@@ -1133,6 +1136,7 @@ fn tag_facts(folder: &TagFolder<'_>, refs: &mut References) -> TagFacts {
         let mut members = Vec::new();
         let mut member_instances = Vec::new();
         let mut member_history = Vec::new();
+        let mut member_value_source = Vec::new();
         if t.tag_type == TagType::UdtType {
             let mut stack: Vec<_> = t.children.iter().rev().copied().collect();
             while let Some(c) = stack.pop() {
@@ -1150,6 +1154,9 @@ fn tag_facts(folder: &TagFolder<'_>, refs: &mut References) -> TagFacts {
                 }
                 if let Some(v) = child.value.get("historyEnabled") {
                     member_history.push((rel.clone(), v.as_bool()));
+                }
+                if let Some(v) = child.value.get("valueSource") {
+                    member_value_source.push((rel.clone(), v.as_str().map(str::to_owned)));
                 }
                 members.push(rel);
                 stack.extend(child.children.iter().rev().copied());
@@ -1180,6 +1187,7 @@ fn tag_facts(folder: &TagFolder<'_>, refs: &mut References) -> TagFacts {
             members,
             member_instances,
             member_history,
+            member_value_source,
         });
     }
     expression_refs(folder.expressions.iter(), refs);

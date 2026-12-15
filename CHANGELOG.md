@@ -9,12 +9,43 @@ from 0.1.0 on.
 
 ### Added
 
+- `SCR125` `indentation-style` (info, off by default): a statement line
+  indented with another character than the project's (option `style`:
+  `"tab"`, the default, or `"space"`). Jython reads a tab as moving to the
+  next multiple of 8 columns, so mixed indentation can nest code differently
+  from what an editor shows. `SCR900` drops pylint's `W0311` on the same
+  line.
+- `SCR207` `perspective-call-off-session-thread` (warning, default on): a
+  `system.perspective.*` call without `sessionId`, or `getProjectInfo`, in a
+  function passed to `system.util.invokeAsynchronous` (and the functions of
+  the same script it calls). That thread has no Perspective session, so the
+  call raises. Option `async-callbacks` names project helpers that run their
+  arguments on a background thread.
+- `SCR308` `protected-library-access` (warning, off by default): a script
+  uses a `_private` name of another project library module
+  (`shop.orders.repo._insert(x)`), resolved against the project library.
+  Option `allow` lists module paths (globs such as `tests.*`) whose scripts
+  may. `SCR900` drops pylint's `W0212` about the same name.
+- `STYLE004` `unsupported-style-property` (warning, default on): a style
+  class property Perspective leaves out of the compiled class (any key
+  outside the 68 it writes, such as `width`, `display` or `--accent`), in
+  the base style and in every variant.
+- `TAG008` `parent-folder-as-provider` (error, default on): an expression
+  tag that reads `{[..]X}` or `{[..]/X}`. Ignition reads `[..]` as a tag
+  provider named `..`, so the tag reads `Bad_NotFound`; one folder up is
+  `{[.]../X}` (unsafe fix).
 - Releases sign the Windows binary with Mustry Solutions BV's code signing
   certificate, in the zip, the VS Code extension, the PyPI wheel and the
   Ignition modules, and attest the provenance of every release file and PyPI
   wheel, which
   `gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`
   checks.
+
+### Changed
+
+- `STYLE003` also reports a style class whose styles hold only properties
+  Perspective leaves out (see `STYLE004`), since it compiles to an empty
+  class.
 
 ### Fixed
 

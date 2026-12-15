@@ -2,7 +2,7 @@
 
 # Rules
 
-ignition-lint has 110 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
+ignition-lint has 115 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
 
 `ignition-lint rule <CODE>` prints the same documentation in the terminal.
 
@@ -85,12 +85,14 @@ ignition-lint has 110 rules. Rules with *yes* in the Default column run without 
 | [SCR122](SCR122.md) | `print-statement` | `print` in a script that runs on the gateway | info |  |  |
 | [SCR123](SCR123.md) | `unused-suppression` | `# ignition-lint: ignore[...]` that suppresses nothing | info | yes | always |
 | [SCR124](SCR124.md) | `trailing-whitespace` | Spaces or tabs at the end of a script line | info |  | always |
+| [SCR125](SCR125.md) | `indentation-style` | Script line indented with another character than the project's | info |  |  |
 | [SCR201](SCR201.md) | `unknown-system-function` | `system.*` member that does not exist in Ignition 8.3 | error | yes |  |
 | [SCR202](SCR202.md) | `system-function-arity` | `system.*` call with arguments that match no signature | error | yes |  |
 | [SCR203](SCR203.md) | `unknown-system-keyword` | Keyword argument a `system.*` function does not accept | error | yes |  |
 | [SCR204](SCR204.md) | `deprecated-system-function` | Deprecated `system.*` function | warning | yes |  |
 | [SCR205](SCR205.md) | `wrong-scope-system-function` | `system.*` function not available where the script runs | error | yes |  |
 | [SCR206](SCR206.md) | `legacy-script-prefix` | `project.`, `shared.` or `app.` prefix that does not exist in 8.3 | error | yes | sometimes |
+| [SCR207](SCR207.md) | `perspective-call-off-session-thread` | `system.perspective.*` call without `sessionId` in a function that runs on a background thread | warning | yes |  |
 | [SCR301](SCR301.md) | `invalid-event-script-header` | Event script file whose first line is not the canonical header | error | yes | sometimes |
 | [SCR302](SCR302.md) | `sleep-in-event-script` | `time.sleep` or `Thread.sleep` in a Perspective event script | warning | yes |  |
 | [SCR303](SCR303.md) | `module-level-side-effect` | Library module calls `system.*` or does I/O when it is imported | warning | yes |  |
@@ -98,6 +100,7 @@ ignition-lint has 110 rules. Rules with *yes* in the Default column run without 
 | [SCR305](SCR305.md) | `unresolved-component-reference` | `getSibling`/`getChild` with a literal name that matches no component | error | yes |  |
 | [SCR306](SCR306.md) | `message-handler-payload-misuse` | Message handler reads a payload key that no sender sends | warning |  |  |
 | [SCR307](SCR307.md) | `redefined-event-handler` | Event script file that rebinds its handler to something Ignition cannot call | error | yes |  |
+| [SCR308](SCR308.md) | `protected-library-access` | Script uses a `_private` name of another project library module | warning |  |  |
 | [SCR900](SCR900.md) | `pylint` | Message reported by pylint | warning |  | sometimes |
 
 ## References (`REF`)
@@ -153,6 +156,7 @@ ignition-lint has 110 rules. Rules with *yes* in the Default column run without 
 | [STYLE001](STYLE001.md) | `unknown-style-class` | Style class does not exist | warning | yes |  |
 | [STYLE002](STYLE002.md) | `unused-style-class` | Style class is never referenced | info |  |  |
 | [STYLE003](STYLE003.md) | `empty-style-class` | Style class defines no styles | info | yes |  |
+| [STYLE004](STYLE004.md) | `unsupported-style-property` | Style class property that Perspective leaves out of the compiled class | warning | yes |  |
 
 ## Tags and gateway (`TAG`)
 
@@ -165,3 +169,4 @@ ignition-lint has 110 rules. Rules with *yes* in the Default column run without 
 | [TAG005](TAG005.md) | `invalid-alarm-bind-type` | Alarm property bound with a bind type alarms do not accept | error | yes |  |
 | [TAG006](TAG006.md) | `tag-change-script-paths` | Tag change script without tag paths or with an invalid tag path | error | yes |  |
 | [TAG007](TAG007.md) | `invalid-cron-expression` | Scheduled script with an invalid cron expression | error | yes |  |
+| [TAG008](TAG008.md) | `parent-folder-as-provider` | `{[..]X}` in a tag expression names a provider `..`, not the parent folder | error | yes | sometimes |

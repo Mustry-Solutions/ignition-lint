@@ -18,6 +18,8 @@ Style class defines no styles
 
 Reports style classes whose base style and every variant (pseudo-class
 and media-query variants) define no style properties and no animation.
+A class whose only properties are ones Perspective leaves out of the
+compiled class (see `unsupported-style-property`) is empty too.
 Classes that the project stylesheet or a gateway theme uses in a selector
 (`.psc-<name>`) are marker classes and are not reported.
 

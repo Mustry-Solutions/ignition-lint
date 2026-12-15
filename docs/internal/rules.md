@@ -119,6 +119,7 @@ Jython builtins).
 | SCR122 | print-statement | I | no | - | | `print` in scripts that run on the gateway goes to the wrapper log; use `system.util.getLogger`. |
 | SCR123 | unused-suppression | I | yes | S/U | | `# ignition-lint: ignore[...]` that suppresses nothing. |
 | SCR124 | trailing-whitespace | I | no | S/U | (C0303) | Spaces, tabs or form feeds at the end of a script line (not inside multi-line strings or after a backslash in a string Jython drops; scripts that do not parse are skipped). |
+| SCR125 | indentation-style | I | no | - | (W0311) | Statement line indented with another character than option `style` (`"tab"` default, or `"space"`); a tab and spaces on one statement line count as mixed. Continuation lines, multi-line strings, comment-only and blank lines are not indentation; scripts that do not parse are skipped. |
 
 ### System API (`system.*`)
 
@@ -130,6 +131,7 @@ Jython builtins).
 | SCR204 | deprecated-system-function | W | yes | - | Deprecated function in the script's scope (library modules: in every scope), with replacement when known. |
 | SCR205 | wrong-scope-system-function | E | yes | - | Member not available in the scope where the script runs (`system.gui.*` in Perspective, gateway-only functions in Vision Client scripts), and `system.perspective.*` functions with a `sessionId` parameter called without it in gateway events, WebDev and tag scripts (no current session). Library modules are not reported. |
 | SCR206 | legacy-script-prefix | E | yes | U | `project.`, `shared.` or `app.` prefixes (unbound) do not exist in 8.3. Fix removes the prefix when the next name is a top-level library package of the project. |
+| SCR207 | perspective-call-off-session-thread | W | yes | - | `system.perspective.*` function with a `sessionId` parameter called without it (positionally or by keyword), or `getProjectInfo`, in a function that runs on a background thread: a `lambda` or a single plain `def`/`name = lambda` passed to `system.util.invokeAsynchronous` (or to a library helper listed in option `async-callbacks`), and the functions of the same script it calls. Fails with "No perspective session attached to this thread" (verified on 8.3.3 and 8.3.11). Functions only defined there, other modules' functions, unresolvable callables, `*args`/`**kwargs` calls and `sendMessage` with another literal `scope` are not reported; gateway, WebDev and tag scripts are left to SCR205. |
 
 ### Ignition script context
 
@@ -142,6 +144,7 @@ Jython builtins).
 | SCR305 | unresolved-component-reference | E | yes | - | `getSibling('X')`, `getChild('A/B')`, `self.view.getChild('root/...')` with literal names that match no component, following `self`, `.parent`, `.view`, `.rootContainer` and aliases. Lookups below non-containers (embedded views) and view paths not starting at the root are not checked. |
 | SCR306 | message-handler-payload-misuse | W | no | - | Strict only: handler reads `payload['k']` that no sender passes, when every send of the type is a literal dict payload. |
 | SCR307 | redefined-event-handler | E | yes | - | Gateway timer, tag change, message, startup, shutdown or update file, or WebDev handler, whose last module-level binding of the handler name is certainly not callable with the canonical positional arguments (a `def` or `lambda` of another arity, a literal, `del`); Ignition calls that last binding (verified on 8.3.3). Conditional bindings, imports, classes, decorators and dynamic namespaces are not followed. Scheduled scripts run their first definition: only `del` is reported. |
+| SCR308 | protected-library-access | W | no | - | Attribute access `module._name` to a private name (leading underscore, not a special name) of a project library module, from any script other than that module's own code; the module is resolved through full paths, aliases and library imports (with inheritance). Silent for shadowed package names, dynamic or assigned modules, packages, names below a module-level name, `getattr` and `from ... import _name`. Option `allow`: module path globs (`tests.*`) whose scripts may. |
 
 ### External
 
@@ -202,6 +205,7 @@ Jython builtins).
 | STYLE001 | unknown-style-class | W | yes | - | `props.style.classes` (static) or map output names a missing style class. |
 | STYLE002 | unused-style-class | I | no | - | Style class never referenced. |
 | STYLE003 | empty-style-class | I | yes | - | Style class with no styles. |
+| STYLE004 | unsupported-style-property | W | yes | - | Style class `style` key that Perspective leaves out of the compiled CSS (not one of the 68 `StyleAttribute` keys). |
 
 ## TAG: tags and gateway resources
 
@@ -214,3 +218,4 @@ Jython builtins).
 | TAG005 | invalid-alarm-bind-type | E | yes | - | Alarm property bound with `parameter` or another type alarms reject. |
 | TAG006 | tag-change-script-paths | E | yes | - | Gateway tag change script with no paths or invalid tag path syntax. |
 | TAG007 | invalid-cron-expression | E | yes | - | Scheduled script with an invalid cron expression. |
+| TAG008 | parent-folder-as-provider | E | yes | U | `{[..]X}` in an expression tag: Ignition reads `[..]` as a provider named `..` (`Bad_NotFound`), not the parent folder; one folder up is `{[.]../X}`. Fix replaces `[..]` with `[.]../`. |

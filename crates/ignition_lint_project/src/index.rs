@@ -203,14 +203,17 @@ struct ProviderData {
     has_definitions: bool,
 }
 
-/// What a UDT definition says about the history of its members.
+/// What a UDT definition sets on its members that instances and child
+/// definitions inherit.
 #[derive(Debug, Default)]
-struct UdtHistory {
+struct UdtMembers {
     /// `typeId` of the parent definition.
     parent: Option<String>,
     /// Lowercase member path -> `historyEnabled` (`None` when not a literal
     /// boolean).
-    members: FxHashMap<String, Option<bool>>,
+    history: FxHashMap<String, Option<bool>>,
+    /// Lowercase member path -> `valueSource` (`None` when not a string).
+    value_sources: FxHashMap<String, Option<String>>,
     /// Nested UDT instance members (lowercase relative path, type id).
     member_instances: Vec<(String, String)>,
 }
@@ -222,36 +225,58 @@ struct GatewayData {
     history_providers: FxHashSet<String>,
     has_history_providers: bool,
     databases: FxHashSet<String>,
-    /// (lowercase provider, lowercase definition path) -> history facts;
+    /// (lowercase provider, lowercase definition path) -> member facts;
     /// `None` when more than one collection of the gateway defines it.
-    udts: FxHashMap<(String, String), Option<UdtHistory>>,
+    udts: FxHashMap<(String, String), Option<UdtMembers>>,
 }
 
 /// (lowercase provider, lowercase definition path, lowercase member).
-type HistoryVisit = (String, String, String);
+type MemberVisit = (String, String, String);
 
-/// The walk of [`GatewayData::collect_history`]: the definitions on the
+/// The walk of [`GatewayData::collect_member`]: the definitions on the
 /// current path (to stop at cycles) and those already read (each is read
 /// once, so the walk is linear in the definitions it reaches).
-#[derive(Default)]
-struct HistoryWalk {
-    stack: Vec<HistoryVisit>,
-    done: FxHashSet<HistoryVisit>,
-    values: Vec<bool>,
+struct MemberWalk<V> {
+    /// The property the walk reads from each definition.
+    pick: fn(&UdtMembers) -> &FxHashMap<String, Option<V>>,
+    stack: Vec<MemberVisit>,
+    done: FxHashSet<MemberVisit>,
+    values: Vec<V>,
+}
+
+impl<V: Clone + PartialEq> MemberWalk<V> {
+    fn new(pick: fn(&UdtMembers) -> &FxHashMap<String, Option<V>>) -> Self {
+        MemberWalk {
+            pick,
+            stack: Vec::new(),
+            done: FxHashSet::default(),
+            values: Vec::new(),
+        }
+    }
+
+    /// The value the definitions agree on: `Some(None)` when none sets it,
+    /// `None` when they disagree.
+    fn agreed(&self) -> Option<Option<V>> {
+        match self.values.split_first() {
+            None => Some(None),
+            Some((first, rest)) if rest.iter().all(|v| v == first) => Some(Some(first.clone())),
+            Some(_) => None,
+        }
+    }
 }
 
 impl GatewayData {
-    /// Adds the `historyEnabled` values the definitions set for `member`
-    /// of definition `type_id` (its own, its parents' and those of the
-    /// nested instances it lies in) to `walk.values`. False when a
-    /// definition is missing or ambiguous, a value is not a literal
-    /// boolean, or the definitions form a cycle or nest deeper than 32.
-    fn collect_history(
+    /// Adds the values the definitions set (`walk.pick`) for `member` of
+    /// definition `type_id` (its own, its parents' and those of the nested
+    /// instances it lies in) to `walk.values`. False when a definition is
+    /// missing or ambiguous, a value is not a literal, or the definitions
+    /// form a cycle or nest deeper than 32.
+    fn collect_member<V: Clone + PartialEq>(
         &self,
         provider: &str,
         type_id: &str,
         member: &str,
-        walk: &mut HistoryWalk,
+        walk: &mut MemberWalk<V>,
     ) -> bool {
         let (named, path) = definition_path(type_id);
         let key = (named.map_or_else(|| provider.to_owned(), fold), fold(path));
@@ -274,28 +299,28 @@ impl GatewayData {
         complete
     }
 
-    fn collect_from(
+    fn collect_from<V: Clone + PartialEq>(
         &self,
-        udt: &UdtHistory,
+        udt: &UdtMembers,
         provider: &str,
         member: &str,
-        walk: &mut HistoryWalk,
+        walk: &mut MemberWalk<V>,
     ) -> bool {
-        match udt.members.get(member) {
-            Some(Some(v)) => walk.values.push(*v),
+        match (walk.pick)(udt).get(member) {
+            Some(Some(v)) => walk.values.push(v.clone()),
             Some(None) => return false,
             None => {}
         }
         for (rel, type_id) in &udt.member_instances {
             if let Some(rest) = member.strip_prefix(rel.as_str())
                 && let Some(rest) = rest.strip_prefix('/')
-                && !self.collect_history(provider, type_id, rest, walk)
+                && !self.collect_member(provider, type_id, rest, walk)
             {
                 return false;
             }
         }
         match &udt.parent {
-            Some(parent) => self.collect_history(provider, parent, member, walk),
+            Some(parent) => self.collect_member(provider, parent, member, walk),
             None => true,
         }
     }
@@ -676,12 +701,17 @@ impl<'w> ProjectIndex<'w> {
                         }
                         if t.definitions {
                             if tag.tag_type == TagType::UdtType {
-                                let history = UdtHistory {
+                                let history = UdtMembers {
                                     parent: tag.type_id.clone(),
-                                    members: tag
+                                    history: tag
                                         .member_history
                                         .iter()
                                         .map(|(m, v)| (fold(m), *v))
+                                        .collect(),
+                                    value_sources: tag
+                                        .member_value_source
+                                        .iter()
+                                        .map(|(m, v)| (fold(m), v.clone()))
                                         .collect(),
                                     member_instances: tag
                                         .member_instances
@@ -2411,15 +2441,33 @@ impl<'w> ProjectIndex<'w> {
         member: &str,
     ) -> Option<bool> {
         let gateway = self.gateway(resource)?;
-        let mut walk = HistoryWalk::default();
-        if !gateway.collect_history(&fold(provider), type_id, &fold(member), &mut walk) {
+        let mut walk = MemberWalk::new(|u| &u.history);
+        if !gateway.collect_member(&fold(provider), type_id, &fold(member), &mut walk) {
             return None;
         }
-        match walk.values.split_first() {
-            None => Some(false),
-            Some((first, rest)) if rest.iter().all(|v| v == first) => Some(*first),
-            Some(_) => None,
+        Some(walk.agreed()?.unwrap_or(false))
+    }
+
+    /// The `valueSource` the UDT definitions of the gateway of `resource`
+    /// give member `member` of definition `type_id`, for a member that does
+    /// not set it itself, read like
+    /// [`ProjectIndex::udt_member_history_enabled`]. `Some(None)` when no
+    /// definition sets it; `None` when they disagree, a definition is
+    /// missing or ambiguous, a value is not a string, or the definitions
+    /// form a cycle or nest deeper than 32.
+    pub fn udt_member_value_source(
+        &self,
+        resource: ResourceId,
+        provider: &str,
+        type_id: &str,
+        member: &str,
+    ) -> Option<Option<String>> {
+        let gateway = self.gateway(resource)?;
+        let mut walk = MemberWalk::new(|u| &u.value_sources);
+        if !gateway.collect_member(&fold(provider), type_id, &fold(member), &mut walk) {
+            return None;
         }
+        walk.agreed()
     }
 
     /// Whether a database connection exists in any collection.

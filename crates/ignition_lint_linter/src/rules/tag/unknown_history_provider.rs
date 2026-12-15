@@ -2,7 +2,7 @@
 
 use ignition_lint_project::index::ProjectIndex;
 use ignition_lint_project::model::ModelData;
-use ignition_lint_project::tags::{Tag, TagFolder, TagType};
+use ignition_lint_project::tags::{Tag, TagFolder};
 use ignition_lint_project::{Existence, ResourceId};
 
 use crate::checker::Checker;
@@ -111,42 +111,15 @@ impl ResourceRule for UnknownHistoryProvider {
 }
 
 /// `historyEnabled` of a tag that does not set it, from the UDT
-/// definitions: for a member of a definition, its definition's; for a
-/// member override in an instance, the outermost instance's definition's.
-/// `None` when the tag is in no instance or definition, or the
-/// definitions do not decide it.
+/// definitions ([`crate::rules::tag::udt_member`]). `None` when the tag is
+/// in no instance or definition, or the definitions do not decide it.
 fn inherited_history(
     index: &ProjectIndex<'_>,
     resource: ResourceId,
     folder: &TagFolder<'_>,
     tag: &Tag<'_>,
 ) -> Option<bool> {
-    let mut owner = None;
-    let mut at = tag.parent;
-    while let Some(id) = at {
-        let t = folder.tag(id);
-        match t.tag_type {
-            TagType::UdtType => {
-                owner = Some(t);
-                break;
-            }
-            TagType::UdtInstance if !tag.in_definition => owner = Some(t),
-            _ => {}
-        }
-        at = t.parent;
-    }
-    let owner = owner?;
-    let member = tag
-        .path
-        .strip_prefix(owner.path.as_str())?
-        .strip_prefix('/')?;
-    let type_id = match owner.tag_type {
-        TagType::UdtType => owner.path.as_str(),
-        _ => owner.type_id?.value(),
-    };
-    if type_id.trim().is_empty() || type_id.contains('{') {
-        return None;
-    }
+    let (type_id, member) = crate::rules::tag::udt_member(folder, tag)?;
     index.udt_member_history_enabled(resource, folder.provider, type_id, member)
 }
 

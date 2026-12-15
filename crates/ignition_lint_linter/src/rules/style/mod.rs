@@ -2,6 +2,7 @@
 
 pub mod empty_style_class;
 pub mod unknown_style_class;
+pub mod unsupported_style_property;
 pub mod unused_style_class;
 
 use ignition_lint_project::kinds::ResourceKind;

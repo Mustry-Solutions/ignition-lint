@@ -835,6 +835,63 @@ fn duplicates_of_native_findings_are_dropped() {
     );
 }
 
+/// `bad-indentation` is `SCR125`'s and `protected-access` `SCR308`'s
+/// duplicate; a `protected-access` about another member stays.
+#[cfg(unix)]
+#[test]
+fn indentation_and_protected_access_duplicates_are_dropped() {
+    let code = "def f():\n    return 1\n";
+    let messages = serde_json::json!([message(
+        "bad-indentation",
+        "W0311",
+        "Bad indentation. Found 4 spaces, expected 1",
+        (2, 0),
+        None
+    )]);
+    let (f, command) = fake_pylint(library("m", code), &messages);
+    let d = f.lint_with(&[("SCR900", &command), ("SCR125", "")]);
+    let codes: Vec<&str> = d.iter().map(|d| d.rule.code()).collect();
+    assert_eq!(codes, ["SCR125"]);
+
+    // Messages about two members on one range: only the one about
+    // `_insert` is SCR308's.
+    let code = "def f():\n\treturn shop.repo._insert\n";
+    let (l, b, _) = position(code, "shop.repo");
+    let messages = serde_json::json!(["_insert", "_other"].map(|name| message(
+        "protected-access",
+        "W0212",
+        &format!("Access to a protected member {name} of a client class"),
+        (l, b),
+        Some((l, b + 17))
+    )));
+    let (f, command) = fake_pylint(
+        with_library(
+            library("app", code),
+            "shop/repo",
+            "def _insert():\n\tpass\n",
+        ),
+        &messages,
+    );
+    let d = f.lint_with(&[("SCR900", &command), ("SCR308", "")]);
+    let found: Vec<(&str, &str)> = d
+        .iter()
+        .map(|d| (d.rule.code(), d.message.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "SCR900",
+                "Access to a protected member _other of a client class (protected-access, W0212)"
+            ),
+            (
+                "SCR308",
+                "`_insert` is a private name of library module `shop.repo`; use it only there, or make it public"
+            ),
+        ]
+    );
+}
+
 /// `category-mapping` decides the severity of every message, whatever the
 /// kind of script and whichever file of its resource the script is in
 /// (WebDev scripts sit next to the resource's `config.json`, whose
