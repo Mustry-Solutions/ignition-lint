@@ -1,6 +1,6 @@
 //! SCR201 unknown-system-function.
 
-use ignition_lint_python::ast::{Expr, ExprContext};
+use ignition_lint_python::ast::{Alias, Expr, ExprContext, Identifier, Stmt};
 use ignition_lint_stubs::Member;
 
 use crate::checker::Checker;
@@ -10,7 +10,7 @@ use crate::registry::{Category, OptionMeta, OptionType, RuleMeta};
 use crate::rule::{Hook, ParsedOptions, Phase, RuleImpl, ScriptRule, ScriptUnit};
 use crate::rules::helpers::wildcard_match;
 use crate::rules::script::system_api::system_path;
-use crate::rules::script::{report, semantic, walk_exprs};
+use crate::rules::script::{report, semantic, walk_exprs, walk_stmts};
 use crate::suggest::{closest, levenshtein};
 
 pub static META: RuleMeta = RuleMeta {
@@ -24,7 +24,7 @@ pub static META: RuleMeta = RuleMeta {
 
 Reports `system.x.y` (and the legacy alias `fpmi.x.y`) where `y` is not a
 function, constant, object or package of the package `system.x` in any
-scope of the selected Ignition version (gateway, Vision Client or Designer). Aliases are
+scope of the selected Ignition version (gateway, Vision Client or Designer). Absolute imports are checked at the import. Aliases are
 followed: after `db = system.db`, `db.runQery(...)` is checked as
 `system.db.runQery`. The chain is checked up to the first member that is
 not a package: what follows a function, constant or object
@@ -130,14 +130,7 @@ impl ScriptRule for UnknownSystemFunction {
         let strict = cx.strict();
         let version = cx.ignition_version();
         let mut found = Vec::new();
-        walk_exprs(&unit.parsed.module.body, &mut |e| {
-            let Expr::Attribute(a) = e else { return };
-            if a.ctx != ExprContext::Load {
-                return;
-            }
-            let Some(path) = system_path(model, e) else {
-                return;
-            };
+        let mut check = |path: &str, range| {
             let Some((parent, name)) = path.rsplit_once('.') else {
                 return;
             };
@@ -152,29 +145,29 @@ impl ScriptRule for UnknownSystemFunction {
             {
                 return;
             }
-            if options.allows(&path) {
+            if options.allows(path) {
                 return;
             }
-            if version.system_member(&path).is_some() {
+            if version.system_member(path).is_some() {
                 // A new namespace gets one warning, not one per segment.
                 if let Some((yes, no)) =
-                    crate::rules::helpers::patch_difference(version.member_history(&path), |m| {
+                    crate::rules::helpers::patch_difference(version.member_history(path), |m| {
                         Some(m.is_some())
                     })
                     && (parent == "system" || no.system_member(parent).is_some())
                 {
-                    found.push((a.range, format!(
+                    found.push((range, format!(
                         "`{path}` is available in Ignition {yes} but missing in {no}. Set ignition-version to your gateway release"
                     ), true));
                 }
                 return;
             }
             if let Some((yes, _)) = crate::rules::helpers::patch_difference(
-                version.family().member_history(&path),
+                version.family().member_history(path),
                 |m| Some(m.is_some()),
             ) {
                 found.push((
-                    a.range,
+                    range,
                     format!(
                         "`{path}` does not exist in Ignition {version}. It is available in {yes}"
                     ),
@@ -195,12 +188,58 @@ impl ScriptRule for UnknownSystemFunction {
             };
             let message = match suggestion {
                 Some(s) => format!("`{path}` {what}; did you mean `{parent}.{s}`?"),
-                None if strict || version.known_on_another_line(&path) => format!(
+                None if strict || version.known_on_another_line(path) => format!(
                     "`{path}` {what} (if a module on your gateways adds it, list it in `allow`)"
                 ),
                 None => return,
             };
-            found.push((a.range, message, false));
+            found.push((range, message, false));
+        };
+
+        // An imported name can be called without an attribute expression.
+        // Check a shared module prefix just once, even with multiple aliases.
+        let mut import = |module: &Identifier, names: &[Alias]| {
+            let mut parts = module.as_str().split('.');
+            if !matches!(parts.next(), Some("system" | "fpmi")) {
+                return;
+            }
+            let mut path = String::from("system");
+            for part in parts {
+                path.push('.');
+                path.push_str(part);
+                check(&path, module.range);
+                if !matches!(version.system_member(&path), Some(Member::Package(_))) {
+                    return;
+                }
+            }
+            for alias in names {
+                if alias.name.as_str() != "*" {
+                    check(&format!("{path}.{}", alias.name.as_str()), alias.name.range);
+                }
+            }
+        };
+        walk_stmts(&unit.parsed.module.body, &mut |stmt| match stmt {
+            Stmt::Import(s) => {
+                for alias in &s.names {
+                    import(&alias.name, &[]);
+                }
+            }
+            Stmt::ImportFrom(s) if s.level == 0 => {
+                if let Some(module) = &s.module {
+                    import(module, &s.names);
+                }
+            }
+            _ => {}
+        });
+        walk_exprs(&unit.parsed.module.body, &mut |e| {
+            let Expr::Attribute(a) = e else { return };
+            if a.ctx != ExprContext::Load {
+                return;
+            }
+            let Some(path) = system_path(model, e) else {
+                return;
+            };
+            check(&path, a.range);
         });
         let warning = cx.severity().min(Severity::Warning);
         for (range, message, partial) in found {
@@ -259,6 +298,31 @@ mod tests {
     fn known_members_and_what_follows_them() {
         let code = "a = system.tag.readBlocking(['x'])[0].value\nb = system.db.INTEGER\nc = system.net.httpClient().get('u')\nd = system.util.getLogger('x').infof('a')\ne = system.perspective.workstation.exit\nf = system.tag.__name__\ng = system.bacnet.enumerated\n";
         assert!(lint_module("SCR201", code).is_empty());
+    }
+
+    #[test]
+    fn imported_members_respect_the_version() {
+        for code in [
+            "from system.config import getActiveMode as mode\nmode()\n",
+            "from system import config as cfg\ncfg.getActiveMode()\n",
+            "import system.config as cfg\ncfg.getActiveMode()\n",
+            "from system.config import getActiveMode, getResources\n",
+            "from fpmi.config import getActiveMode\n",
+        ] {
+            let f = library("m", code);
+            for (target, severity) in [
+                ("8.3.3", crate::diagnostic::Severity::Error),
+                ("8.3", crate::diagnostic::Severity::Warning),
+            ] {
+                let d = f.lint_target(target, &["SCR201"]);
+                assert_eq!(d.len(), 1, "{code} {target}");
+                assert!(d[0].message.contains("system.config"));
+                assert_eq!(d[0].severity, severity);
+            }
+            assert!(f.lint_target("8.3.8", &["SCR201"]).is_empty());
+        }
+        let f = library("m", "from .system import config\n");
+        assert!(f.lint_target("8.3.3", &["SCR201"]).is_empty());
     }
 
     #[test]

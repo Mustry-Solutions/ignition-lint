@@ -37,7 +37,7 @@ files = ["projects/Preview/**"]
 ignition-version = "2027.2.0-beta3"
 ```
 
-For example, `system.config.getResources()` produces an unknown package error on `"8.3.3"`. The same call passes the package check on `"8.3.8"`. With `"8.3"`, the CLI warns that the package is missing on some measured releases. Compatibility warnings count towards the default exit status. Use `--error-on error` if warnings should leave CI green.
+For example, `system.config.getActiveMode()` produces an unknown package error on `"8.3.3"`. The same call passes the package check on `"8.3.8"`. With `"8.3"`, the CLI warns that the package is missing on some measured releases. Compatibility warnings count towards the default exit status. Use `--error-on error` if warnings should leave CI green.
 
 The last matching path override wins over the top-level version. With no explicit version, the gateway module supplies the running gateway version. A gateway without an exact match uses its family and reports the fallback. The standalone default is `"8.3"`. An unsupported explicit pin is a configuration error. Run `ignition-lint check --help` for the supported releases.
 

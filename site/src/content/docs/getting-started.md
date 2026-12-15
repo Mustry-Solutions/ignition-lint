@@ -290,7 +290,7 @@ The rest (the mistyped view, property and query names, the extra argument, the u
 
 ## Selecting rules
 
-The default set (88 of the 110 rules) runs without configuration. Rules are selected by code, name, code prefix or category:
+The default set (91 of the 115 rules) runs without configuration. Rules are selected by code, name, code prefix or category:
 
 ```sh
 ignition-lint check --select BIND,REF          # only these two categories

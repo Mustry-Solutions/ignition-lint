@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
@@ -89,6 +90,7 @@ public final class LintService {
         void findingsChanged(String project, long revision) throws Exception;
     }
 
+    private final AtomicBoolean fallbackLogged = new AtomicBoolean();
     private final Path dataDir;
     private final Path cacheDir;
     private final Linter linter;
@@ -591,9 +593,26 @@ public final class LintService {
         return args;
     }
 
+    /** Saved checks and Designer edits share one gateway version and one fallback notice. */
+    String takeGatewayNotice(String stderr) {
+        if (stderr != null && !stderr.isEmpty() && !fallbackLogged.get()) {
+            for (String line : stderr.lines().toList()) {
+                if (line.startsWith("warning: no exact API data for gateway version ")
+                        && fallbackLogged.compareAndSet(false, true)) {
+                    return line;
+                }
+            }
+        }
+        return null;
+    }
+
     /** The error of a run, or null when it produced its report. */
-    private static String failure(Linter.Result run) {
+    private String failure(Linter.Result run) {
         if (run.exitCode() == 0 || run.exitCode() == 1) {
+            String notice = takeGatewayNotice(run.stderr());
+            if (notice != null) {
+                logger.warn("{}", notice);
+            }
             return null;
         }
         String message = run.stderr() == null ? "" : run.stderr().strip();

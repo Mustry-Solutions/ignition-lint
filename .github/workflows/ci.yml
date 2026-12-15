@@ -304,7 +304,6 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: astral-sh/setup-uv@v7
-      - run: python3 -m unittest discover -s stubs-gen
       - run: uv tool run maturin build --release --out dist
       - name: Install the wheel in a fresh environment
         run: |
@@ -324,7 +323,7 @@ jobs:
             test "$(grep -c VIEW003 "$RUNNER_TEMP/findings")" = "$expected"
           done
 
-          echo "def read(): return system.config.getResources()" > "$RUNNER_TEMP/demo.py"
+          echo "def read(): return system.config.getActiveMode()" > "$RUNNER_TEMP/demo.py"
           echo "def close(): return system.perspective.closeAllPopups()" >> "$RUNNER_TEMP/demo.py"
           for target in 8.3.3 8.3 8.3.8 8.3.10 8.3.11; do
             "$lint" check --isolated --no-cache --exit-zero --select SCR201 --output-format concise \

@@ -394,6 +394,9 @@ jobs:
           args+=" -PlinterArchiveDir=$RUNNER_TEMP/archives"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             args+=" -PlinterVersion=${GITHUB_REF_NAME#v}"
+          else
+            version=$(python3 -c 'import tomllib; print(tomllib.load(open("../../Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+            args+=" -PsnapshotVersion=$version -PlinterVersion=$version+${GITHUB_SHA::12}"
           fi
           echo "GRADLE_ARGS=$args" >> "$GITHUB_ENV"
       # Tests and the build run before any KeyLocker credential is on the

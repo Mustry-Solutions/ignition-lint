@@ -4045,7 +4045,7 @@ fn ignition_patch_changes_the_cached_api_check() {
     let root = dir.path();
     std::fs::write(
         root.join("demo.py"),
-        "def load():\n    return system.config.getResources()\n",
+        "def load():\n    return system.config.getActiveMode()\n",
     )
     .unwrap();
     let check = |target: &str| {

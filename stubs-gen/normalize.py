@@ -404,8 +404,8 @@ def write(path, data):
 def validate_build(raw, build, expected):
     if build.split()[0] != expected:
         raise ValueError(f"Expected {expected}, got {build}")
-    for source in ("expression.json", "perspective.json"):
-        if load(raw, source)["ignition_version"] != build:
+    for source in ("expression.json", "perspective.json", "scopes.json"):
+        if load(raw, source).get("ignition_version") != build:
             raise ValueError(f"{source} was collected from a different gateway build")
 
 

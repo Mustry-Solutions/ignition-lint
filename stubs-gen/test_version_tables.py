@@ -26,6 +26,12 @@ class VersionTablesTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "perspective.json"):
                 normalize.validate_build(raw, "8.3.7 (b1)", "8.3.7")
 
+            (raw / "perspective.json").write_text('{"ignition_version": "8.3.7 (b1)"}')
+            for payload in ('{}', '{"ignition_version": "8.3.6 (b1)"}'):
+                (raw / "scopes.json").write_text(payload)
+                with self.assertRaisesRegex(ValueError, "scopes.json"):
+                    normalize.validate_build(raw, "8.3.7 (b1)", "8.3.7")
+
     def test_removal_addition_and_inheritance(self):
         old = system("system.old", "system.same")
         new = system("system.added", "system.same")

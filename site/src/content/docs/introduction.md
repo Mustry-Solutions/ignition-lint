@@ -11,7 +11,7 @@ ignition-lint is a linter for [Inductive Automation Ignition](https://inductivea
 - **References between resources**: views, named queries, library functions, message types, style classes, page URLs and parent projects.
 - **Tags and gateway resources**: UDT types and parameters, tag paths, alarm bindings and history providers.
 
-It has 110 rules in ten categories (see the [rules overview](/reference/rules/)), safe and unsafe auto-fixes, a baseline for adopting it on existing projects, output formats for every common CI system, a language server for editors, and a compatibility mode for projects that use [ign-lint](https://github.com/bw-design-group/ignition-lint).
+It has 115 rules in ten categories (see the [rules overview](/reference/rules/)), safe and unsafe auto-fixes, a baseline for adopting it on existing projects, output formats for every common CI system, a language server for editors, and a compatibility mode for projects that use [ign-lint](https://github.com/bw-design-group/ignition-lint).
 
 ## Why ignition-lint
 
@@ -32,7 +32,7 @@ It has 110 rules in ten categories (see the [rules overview](/reference/rules/))
 | | ign-lint 0.6.4 | ignition-lint |
 |---|---|---|
 | Files linted | `view.json` only | views, library modules, event scripts, WebDev, named queries, style classes, page configuration, session properties, tags and UDTs |
-| Rules | 9 | 110, including an equivalent for each of the 9 |
+| Rules | 9 | 115, including an equivalent for each of the 9 |
 | Script analysis | pylint (Python 3 semantics) on a combined file per view | a Jython 2.7 parser, semantic model and compiler checks per script, plus optional real pylint (`SCR900`) |
 | Cross-resource checks | none | views, library members and arity, named queries and parameters, messages, popups, page URLs, style classes, parent projects, UDTs, tags |
 | Auto-fix | yes | yes, split into safe and unsafe fixes |

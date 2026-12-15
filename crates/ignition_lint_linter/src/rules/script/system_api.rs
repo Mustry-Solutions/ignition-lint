@@ -200,7 +200,11 @@ pub fn arity_problems(
             // `PyArgParser` reject them, and the stubs do not say which.
             ArityError::DuplicateArgument { .. } if keyword_overloads => return,
             ArityError::UnknownKeyword { .. }
-                if keyword_overloads && partial.is_none() && difference().is_none() =>
+                if keyword_overloads
+                    && partial.is_none()
+                    && !ignition_lint_stubs::IgnitionVersion::EXACT.iter().any(|v| {
+                        matches!(v.system_function(&path).and_then(check), Some(Ok(())))
+                    }) =>
             {
                 return;
             }

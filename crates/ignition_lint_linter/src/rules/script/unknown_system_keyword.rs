@@ -24,9 +24,9 @@ implemented in Python.
 
 Java functions marked `@KeywordArgs` can reject or silently ignore unknown
 keywords. For these functions the rule reports a mismatch only if the
-call matches a measured signature on another patch of the same family.
+call matches a measured signature on another Ignition release.
 For example, `system.tag.getConfiguration` has an `overridesOnly` parameter
-on 8.3.6 that is absent on 8.3.3. A family target warns about the difference.
+on 8.3.6 that is absent on 8.3.3. The 8.3 family target warns about the difference.
 
 The same exclusions as `SCR202` apply: calls that unpack arguments,
 functions whose parameters the stubs do not know, and, in library
@@ -100,6 +100,21 @@ mod tests {
         assert_eq!(flagged(&family), ["overridesOnly"]);
         assert_eq!(family[0].severity, crate::diagnostic::Severity::Warning);
         assert!(family[0].message.contains("8.3.6"));
+    }
+
+    #[test]
+    fn keywords_from_other_families() {
+        let rules = &["SCR203"];
+        let fixture = library(
+            "m",
+            "def read():\n    return system.tag.getConfiguration(basePath='[Site]', getChildren=True)\n",
+        );
+        for version in ["8.1", "8.1.48", "8.3", "8.3.11"] {
+            let findings = fixture.lint_target(version, rules);
+            assert_eq!(flagged(&findings), ["getChildren"], "{version}");
+            assert_eq!(findings[0].severity, crate::diagnostic::Severity::Error);
+        }
+        assert!(fixture.lint_target("2027", rules).is_empty());
     }
 
     #[test]
