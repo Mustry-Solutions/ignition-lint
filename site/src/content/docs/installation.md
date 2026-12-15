@@ -32,7 +32,7 @@ sudo install ignition-lint-linux-x64/ignition-lint /usr/local/bin/
 
 On macOS, use `shasum -a 256 -c --ignore-missing` instead of `sha256sum -c --ignore-missing`. A binary downloaded with a browser is quarantined by Gatekeeper; `xattr -d com.apple.quarantine ignition-lint` lets it run.
 
-From the release after 0.2.0 on, the Windows binary carries an Authenticode signature of Mustry Solutions BV, and every file attached to a release, as well as the PyPI wheels, has a build provenance attestation from GitHub, which proves that the release workflow of this repository built it. Check a download with the [GitHub CLI](https://cli.github.com/):
+From 0.3.0 on, the Windows binary carries an Authenticode signature of Mustry Solutions BV, and every file attached to a release, as well as the PyPI wheels, has a build provenance attestation from GitHub, which proves that the release workflow of this repository built it. Check a download with the [GitHub CLI](https://cli.github.com/):
 
 ```sh
 gh attestation verify ignition-lint-linux-x64.tar.gz --repo Mustry-Solutions/ignition-lint
