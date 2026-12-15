@@ -1,0 +1,58 @@
+# Weekly version updates. Minor and patch updates come in one grouped pull
+# request per ecosystem; each major update gets its own. The cooldown leaves
+# a new release a week to be pulled or fixed before it is proposed.
+#
+# Not covered: Gradle and the gateway Docker images (editors/ignition), which
+# follow the supported Ignition releases rather than the newest; the site,
+# which pull request CI does not build; rust-toolchain.toml, which is pinned
+# on purpose; and the Python tools of the module's CI tests.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # Must not be newer than engines.vscode, or packaging fails.
+      - dependency-name: "@types/vscode"
+      # A new major can raise the minimum VS Code without CI noticing: the
+      # integration tests run on the latest VS Code only.
+      - dependency-name: vscode-languageclient
+        update-types: [version-update:semver-major]
+      # Follows the Node.js that VS Code ships, not the newest.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+    groups:
+      npm:
+        update-types: [minor, patch]
