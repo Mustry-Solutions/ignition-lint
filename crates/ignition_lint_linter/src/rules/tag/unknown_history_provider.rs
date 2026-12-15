@@ -315,7 +315,8 @@ mod tests {
     /// must read each once.
     #[test]
     fn many_routes_to_one_definition_are_read_once() {
-        let n = 28;
+        // 32: reading a definition once per route takes minutes.
+        let n = 32;
         let mut defs: Vec<String> = (0..n)
             .map(|k| {
                 format!(
@@ -340,7 +341,7 @@ mod tests {
         let started = std::time::Instant::now();
         let d = f.lint(&["TAG004"]);
         assert_eq!(flagged(&d), vec!["\"Gone\""]);
-        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+        assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
     }
 
     /// A second collection `dev` of the default gateway, inheriting from
