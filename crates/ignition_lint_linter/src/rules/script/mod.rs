@@ -35,6 +35,7 @@ pub mod except_order;
 pub mod except_tuple;
 pub mod format_string;
 pub mod global_at_module_level;
+pub mod indentation_style;
 pub mod invalid_event_script_header;
 pub mod legacy_script_prefix;
 pub mod literal_identity;

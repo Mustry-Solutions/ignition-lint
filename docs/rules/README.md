@@ -2,7 +2,7 @@
 
 # Rules
 
-ignition-lint has 110 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
+ignition-lint has 111 rules. Rules with *yes* in the Default column run without configuration; enable the others with `select` or `extend-select` (see the [configuration](../../README.md#configuration)). Fix: *always* or *sometimes* means `ignition-lint check --fix` can repair findings of the rule (unsafe fixes also need `--unsafe-fixes`).
 
 `ignition-lint rule <CODE>` prints the same documentation in the terminal.
 
@@ -85,6 +85,7 @@ ignition-lint has 110 rules. Rules with *yes* in the Default column run without 
 | [SCR122](SCR122.md) | `print-statement` | `print` in a script that runs on the gateway | info |  |  |
 | [SCR123](SCR123.md) | `unused-suppression` | `# ignition-lint: ignore[...]` that suppresses nothing | info | yes | always |
 | [SCR124](SCR124.md) | `trailing-whitespace` | Spaces or tabs at the end of a script line | info |  | always |
+| [SCR125](SCR125.md) | `indentation-style` | Script line indented with another character than the project's | info |  |  |
 | [SCR201](SCR201.md) | `unknown-system-function` | `system.*` member that does not exist in Ignition 8.3 | error | yes |  |
 | [SCR202](SCR202.md) | `system-function-arity` | `system.*` call with arguments that match no signature | error | yes |  |
 | [SCR203](SCR203.md) | `unknown-system-keyword` | Keyword argument a `system.*` function does not accept | error | yes |  |

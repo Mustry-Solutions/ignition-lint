@@ -119,6 +119,7 @@ Jython builtins).
 | SCR122 | print-statement | I | no | - | | `print` in scripts that run on the gateway goes to the wrapper log; use `system.util.getLogger`. |
 | SCR123 | unused-suppression | I | yes | S/U | | `# ignition-lint: ignore[...]` that suppresses nothing. |
 | SCR124 | trailing-whitespace | I | no | S/U | (C0303) | Spaces, tabs or form feeds at the end of a script line (not inside multi-line strings or after a backslash in a string Jython drops; scripts that do not parse are skipped). |
+| SCR125 | indentation-style | I | no | - | (W0311) | Statement line indented with another character than option `style` (`"tab"` default, or `"space"`); a tab and spaces on one statement line count as mixed. Continuation lines, multi-line strings, comment-only and blank lines are not indentation; scripts that do not parse are skipped. |
 
 ### System API (`system.*`)
 

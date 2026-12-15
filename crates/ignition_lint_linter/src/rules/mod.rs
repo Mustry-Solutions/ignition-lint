@@ -94,6 +94,7 @@ rules![
     script::print_statement,
     script::unused_suppression,
     script::trailing_whitespace,
+    script::indentation_style,
     script::unknown_system_function,
     script::system_function_arity,
     script::unknown_system_keyword,
