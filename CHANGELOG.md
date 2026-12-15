@@ -34,6 +34,12 @@ from 0.1.0 on.
   tag that reads `{[..]X}` or `{[..]/X}`. Ignition reads `[..]` as a tag
   provider named `..`, so the tag reads `Bad_NotFound`; one folder up is
   `{[.]../X}` (unsafe fix).
+- Releases sign the Windows binary with Mustry Solutions BV's code signing
+  certificate, in the zip, the VS Code extension, the PyPI wheel and the
+  Ignition modules, and attest the provenance of every release file and PyPI
+  wheel, which
+  `gh attestation verify <file> --repo Mustry-Solutions/ignition-lint`
+  checks.
 
 ### Changed
 

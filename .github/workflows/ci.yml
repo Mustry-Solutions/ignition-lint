@@ -297,3 +297,20 @@ jobs:
           uv venv "$RUNNER_TEMP/venv"
           uv pip install --python "$RUNNER_TEMP/venv/bin/python" dist/*.whl
           "$RUNNER_TEMP/venv/bin/ignition-lint" --version
+
+  # The one check the main branch ruleset requires. Requiring the jobs
+  # themselves does not work: the matrix changes their names from one pull
+  # request to the next, and a matrix job skipped by its `if` reports under
+  # its unexpanded name, which leaves the check pending. Jobs skipped for the
+  # change count as passed. `always()` keeps this job from being skipped
+  # itself, as a skipped required check counts as passed too.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, vscode, python-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
