@@ -48,6 +48,10 @@ from 0.1.0 on.
 - `STYLE003` also reports a style class whose styles hold only properties
   Perspective leaves out (see `STYLE004`), since it compiles to an empty
   class.
+- The binary archives carry a plain Markdown README instead of the
+  repository's HTML header.
+- The VS Code extension has an icon, a gallery banner and links to the
+  documentation and issue tracker on its Marketplace page.
 
 ### Fixed
 
