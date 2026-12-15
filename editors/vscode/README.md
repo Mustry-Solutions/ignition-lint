@@ -1,7 +1,9 @@
 # ignition-lint for VS Code
 
 [ignition-lint](https://github.com/Mustry-Solutions/ignition-lint) is a fast linter for
-Inductive Automation Ignition 8.3 projects. This extension runs the ignition-lint
+Inductive Automation Ignition projects. It defaults to 8.3. Set `ignition-version` in
+`ignition-lint.toml` to target 8.1 projects, a specific supported patch or the 2027
+preview. This extension runs the ignition-lint
 language server and shows its findings while you edit:
 
 * Perspective `view.json` files, including the Jython scripts and expressions

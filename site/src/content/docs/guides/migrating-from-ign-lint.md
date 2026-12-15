@@ -8,7 +8,7 @@ ignition-lint has an equivalent for every rule of [ign-lint](https://github.com/
 - **Convert once** with `ignition-lint migrate`, and use `ignition-lint check` from then on. Recommended.
 - **Keep the old command line** with `ignition-lint ign-lint`, which accepts ign-lint's arguments and prints ign-lint's output format.
 
-For an 8.1 project, use a build newer than 0.3.0 that includes version selection. Run these commands next to `rule_config.json`. Install `pylint` on your PATH if you use `PylintScriptRule`.
+For an 8.1 project, use ignition-lint 0.4.0 or later. Run these commands next to `rule_config.json`. Install `pylint` on your PATH if you use `PylintScriptRule`.
 
 ```sh
 ignition-lint ign-lint --ignition-version 8.1

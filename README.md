@@ -55,7 +55,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
   ```
 
 * **Cargo** (Rust 1.90 or newer):
-  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.3.0 ignition-lint`
+  `cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint --tag v0.4.0 ignition-lint`
 * **VS Code extension** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=mustry-solutions.ignition-lint)
   (`code --install-extension mustry-solutions.ignition-lint`), with the binary
   for every platform inside. Releases also attach `ignition-lint-vscode.vsix`.
@@ -124,7 +124,7 @@ In GitHub Actions, with annotations on the pull request:
 ```yaml
 - name: Install ignition-lint
   run: |
-    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.3.0/ignition-lint-linux-x64.tar.gz \
+    curl -sSfL https://github.com/Mustry-Solutions/ignition-lint/releases/download/v0.4.0/ignition-lint-linux-x64.tar.gz \
       | tar -xz -C "$RUNNER_TEMP"
     echo "$RUNNER_TEMP/ignition-lint-linux-x64" >> "$GITHUB_PATH"
 - run: ignition-lint check --output-format github
@@ -139,7 +139,7 @@ code scanning, GitLab Code Quality, Azure DevOps, JUnit and caching.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
@@ -155,12 +155,12 @@ ignition-lint has an equivalent for every ign-lint rule.
 `ignition-lint ign-lint [ARGS]` (or a link named `ign-lint`) keeps ign-lint
 0.6.4's command line and output.
 
-On the development branch, use `ignition-lint migrate --ignition-version 8.1`
+With ignition-lint 0.4.0 or later, use `ignition-lint migrate --ignition-version 8.1`
 for 8.1 Perspective projects and script libraries. The CLI defaults to 8.3.
 Set `ignition-version` in per-path overrides for mixed repositories. Pin an
 exact release such as `"8.3.8"` or use `"8.3"` for compatibility warnings
-across measured patches. `ignition-lint check --help` lists the available targets. Version selection is not in the 0.3.0 wheel. The 8.1
-target does not include a Designer module or aggregate gateway event scripts.
+across measured patches. `ignition-lint check --help` lists the available targets.
+The 8.1 target does not include a Designer module or aggregate gateway event scripts.
 
 > [!WARNING]
 > ignition-lint finds more than ign-lint, so a CI gate that passes with

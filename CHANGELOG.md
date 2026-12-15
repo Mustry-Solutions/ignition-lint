@@ -7,6 +7,8 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 ### Added
 
 - Select an Ignition line with `--ignition-version` or `ignition-version` in
@@ -1844,7 +1846,8 @@ before the first release; all of it is part of 0.1.0.
   new rule `VIEW007 invalid-utf8` reports the invalid bytes (Ignition
   replaces them with U+FFFD), and such files get no fixes.
 
-[Unreleased]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Mustry-Solutions/ignition-lint/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Mustry-Solutions/iglint/releases/tag/v0.1.0
