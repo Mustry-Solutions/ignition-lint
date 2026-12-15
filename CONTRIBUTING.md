@@ -245,9 +245,9 @@ model or the driver.
    wheels, and fails when a signature is missing or wrong, or when the tag
    is not on `main`. Each signed file costs one signature from the yearly
    allowance, eleven per release. A run started by hand builds unsigned
-   unless its `sign` input is checked, which only works on `main`: the
-   signing jobs use the `signing` environment, which only `main` and `v*`
-   tags can use. A run started by hand on a tag always signs. Check the
+   unless its `sign` or `publish_pypi` input is checked, which only works on
+   `main`: the signing jobs use the `signing` environment, which only `main`
+   and `v*` tags can use. A run started by hand on a tag always signs. Check the
    draft and publish it by hand.
 3. The workflow publishes the VSIX to the Marketplace. Choose an extension
    version newer than the one already listed when releasing an updated VSIX.
