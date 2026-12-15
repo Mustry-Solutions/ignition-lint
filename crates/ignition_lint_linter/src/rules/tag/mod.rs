@@ -8,21 +8,7 @@ pub mod unknown_history_provider;
 pub mod unknown_tag_path;
 pub mod unknown_udt_type;
 
-/// A `typeId` as a definition path below `_types_`: `[default]_types_/A/B`
-/// and `_types_/A/B` become `A/B`. Returns the provider when the id names
-/// one.
-pub(crate) fn definition_path(type_id: &str) -> (Option<&str>, &str) {
-    let (provider, rest) = match type_id.strip_prefix('[').and_then(|r| r.split_once(']')) {
-        Some((p, rest)) => (Some(p), rest),
-        None => (None, type_id),
-    };
-    let rest = rest.trim_start_matches('/');
-    let rest = rest
-        .strip_prefix("_types_/")
-        .or_else(|| rest.strip_prefix("_types_"))
-        .unwrap_or(rest);
-    (provider, rest.trim_matches('/'))
-}
+pub(crate) use ignition_lint_project::tags::definition_path;
 
 #[cfg(test)]
 pub(crate) mod fixtures {
