@@ -9,6 +9,15 @@
     "type": "git",
     "url": "https://github.com/Mustry-Solutions/ignition-lint"
   },
+  "homepage": "https://iglint.mustrysolutions.com/",
+  "bugs": {
+    "url": "https://github.com/Mustry-Solutions/ignition-lint/issues"
+  },
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#0B1020",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.82.0"
   },
