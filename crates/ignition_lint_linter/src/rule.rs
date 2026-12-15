@@ -153,6 +153,7 @@ impl RuleImpl {
 
 /// An enabled rule, ready to run.
 pub struct ActiveRule {
+    pub ignition_version: ignition_lint_stubs::IgnitionVersion,
     pub rule: RuleCode,
     pub severity: Severity,
     pub options: Option<ParsedOptions>,
@@ -227,6 +228,7 @@ impl RuleSet {
             };
             let slot = set.active.len();
             set.active.push(ActiveRule {
+                ignition_version: settings.ignition_version,
                 rule: code,
                 severity: rule_settings.severity,
                 options,

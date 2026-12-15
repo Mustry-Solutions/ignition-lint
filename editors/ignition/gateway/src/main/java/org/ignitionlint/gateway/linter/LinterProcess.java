@@ -21,10 +21,12 @@ public final class LinterProcess implements Linter {
     private final Path executable;
     private final Path workingDir;
     private final Semaphore permits;
+    private final String target;
 
-    public LinterProcess(Path executable, Path workingDir, int maxParallel) {
+    public LinterProcess(Path executable, Path workingDir, int maxParallel, String target) {
         this.executable = executable;
         this.workingDir = workingDir;
+        this.target = target;
         this.permits = new Semaphore(Math.max(2, maxParallel), true);
     }
 
@@ -52,6 +54,10 @@ public final class LinterProcess implements Linter {
         command.add(executable.toString());
         command.addAll(args);
         ProcessBuilder builder = new ProcessBuilder(command).directory(workingDir.toFile());
+        // Older pinned binaries ignore the variable. A project can still set its own target.
+        if (target != null) {
+            builder.environment().put("IGNITION_LINT_GATEWAY_VERSION", target);
+        }
         builder.environment().put("NO_COLOR", "1");
         builder.environment().remove("CLICOLOR_FORCE");
         long start = System.nanoTime();

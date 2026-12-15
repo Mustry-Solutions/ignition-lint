@@ -52,6 +52,29 @@ pub fn is_blank_text(value: Option<&Value<'_>>) -> bool {
     }
 }
 
+/// A family accepts an API that works on any measured patch. Cite two
+/// concrete releases when the outcome changes, skipping inapplicable ones.
+pub(crate) fn patch_difference<T: Copy>(
+    history: &[(ignition_lint_stubs::IgnitionVersion, Option<T>)],
+    accepts: impl Fn(Option<T>) -> Option<bool>,
+) -> Option<(
+    ignition_lint_stubs::IgnitionVersion,
+    ignition_lint_stubs::IgnitionVersion,
+)> {
+    let (mut yes, mut no) = (None, None);
+    for &(version, value) in history {
+        match accepts(value) {
+            Some(true) => yes = Some(version),
+            Some(false) => no = Some(version),
+            None => continue,
+        }
+        if let (Some(yes), Some(no)) = (yes, no) {
+            return Some((yes, no));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

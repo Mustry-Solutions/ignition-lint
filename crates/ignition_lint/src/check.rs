@@ -61,6 +61,10 @@ fn load_configuration(
         config_file: args.config.clone(),
         isolated: args.isolated,
         cli: CliOverrides {
+            ignition_version: args.ignition_version,
+            gateway_version: environment
+                .var("IGNITION_LINT_GATEWAY_VERSION")
+                .map(str::to_owned),
             select: args.select.clone(),
             extend_select: args.extend_select.clone(),
             ignore: args.ignore.clone(),
@@ -141,6 +145,7 @@ fn show_settings(
         .unwrap_or_else(|| settings.root.clone());
     writeln!(out, "Settings for: {}", shown(&file))?;
     let resolved = settings.for_file(&file);
+    writeln!(out, "  ignition-version = {}", resolved.ignition_version)?;
     writeln!(out, "  strict = {}", resolved.strict)?;
     writeln!(out, "  respect-gitignore = {}", settings.respect_gitignore)?;
     writeln!(out, "  exclude = {:?}", settings.exclude)?;

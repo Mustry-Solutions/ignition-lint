@@ -11,6 +11,7 @@ Paths and globs are relative to the directory of the configuration file and alwa
 
 | Key | Type | Default | |
 |---|---|---|---|
+| `ignition-version` | string | `"8.3"` in the CLI | A [version family or exact release](/guides/configuration/#ignition-versions), e.g. `"8.3"` or `"8.3.8"` |
 | `select` | list of selectors | the default rule set | Rules to run, replacing the default set |
 | `extend-select` | list of selectors | `[]` | Rules to run in addition |
 | `ignore` | list of selectors | `[]` | Rules not to run |
@@ -51,6 +52,7 @@ Paths and globs are relative to the directory of the configuration file and alwa
 
 | Key | Type | |
 |---|---|---|
+| `ignition-version` | string | Target version for matching files, using the same values as the top-level setting |
 | `files` | list of globs | Required. The files this entry applies to |
 | `select`, `extend-select` | list of selectors | Rules to add for these files |
 | `ignore`, `extend-ignore` | list of selectors | Rules to remove for these files |

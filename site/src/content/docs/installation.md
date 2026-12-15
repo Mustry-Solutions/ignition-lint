@@ -64,7 +64,7 @@ See [Editors](/guides/editors/) for its settings.
 
 ## Python package (pip, uv, pipx)
 
-Once Mustry publishes `ignition-lint` to PyPI, the wheel will let you install the binary in a Python environment:
+Install the [PyPI package](https://pypi.org/project/ignition-lint/) in a Python environment or as a standalone tool.
 
 ```sh
 pip install ignition-lint

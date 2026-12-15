@@ -1,8 +1,10 @@
 package org.ignitionlint.gateway;
 
+import com.inductiveautomation.ignition.common.BundleUtil;
 import com.inductiveautomation.ignition.common.gson.JsonObject;
 import com.inductiveautomation.ignition.common.licensing.LicenseState;
 import com.inductiveautomation.ignition.common.model.ApplicationScope;
+import com.inductiveautomation.ignition.common.model.Version;
 import com.inductiveautomation.ignition.common.resourcecollection.ResourceCollectionChangeEvent;
 import com.inductiveautomation.ignition.common.resourcecollection.ResourceCollectionListener;
 import com.inductiveautomation.ignition.common.rpc.PushNotificationSerializer;
@@ -71,19 +73,22 @@ public class IgnitionLintGatewayHook extends AbstractGatewayModuleHook {
                             Platform.current());
             Path cacheDir = moduleDir.resolve("cache");
             Files.createDirectories(cacheDir);
+            String target = gatewayTarget();
             LinterProcess process =
                     new LinterProcess(
                             installed.executable(),
                             dataDir,
-                            Math.max(1, Runtime.getRuntime().availableProcessors() / 2));
+                            Math.max(1, Runtime.getRuntime().availableProcessors() / 2),
+                            target);
             String version = version(process);
             linter = process;
             status = new LinterStatus(true, version, installed.platform(), moduleVersion, null);
             logger.info(
-                    "Linting with {} ({}) at {}",
+                    "Linting with {} ({}) at {}, default Ignition target {}",
                     version,
                     installed.platform(),
-                    installed.executable());
+                    installed.executable(),
+                    target);
         } catch (LinterUnavailableException | IOException e) {
             status = new LinterStatus(false, null, null, moduleVersion, e.getMessage());
             logger.warn("The linter is not available on this gateway: {}", e.getMessage());
@@ -160,6 +165,19 @@ public class IgnitionLintGatewayHook extends AbstractGatewayModuleHook {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted");
         }
+    }
+
+    private static String gatewayTarget() {
+        try {
+            Version version = BundleUtil.get().getPlatformVersion();
+            if (version != null && version.exists() && !version.isDev() && !version.isSnapshot()) {
+                // Drops the build number but retains prerelease qualifiers such as -beta3.
+                return version.getBasicString();
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Cannot read the gateway version, using the module's Ignition line", e);
+        }
+        return LinterInstaller.bundledTarget();
     }
 
     private static String moduleVersion(GatewayContext context) {

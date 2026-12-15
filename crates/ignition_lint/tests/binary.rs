@@ -1,6 +1,7 @@
 //! Tests of the installed binary: process exit codes, argv[0] dispatch.
 
 use assert_cmd::Command;
+use ignition_lint_linter::settings::IgnitionVersion;
 use predicates::prelude::*;
 
 fn ignition_lint(dir: &std::path::Path) -> Command {
@@ -8,6 +9,7 @@ fn ignition_lint(dir: &std::path::Path) -> Command {
     command
         .current_dir(dir)
         .env_remove("CLICOLOR_FORCE")
+        .env_remove("IGNITION_LINT_GATEWAY_VERSION")
         .env("NO_COLOR", "1");
     command
 }
@@ -100,6 +102,16 @@ fn help_and_version() {
         .success()
         .stdout(predicate::str::contains("ign-lint"));
     ignition_lint(dir.path()).arg("rules").assert().success();
+    for command in ["check", "baseline", "migrate", "ign-lint"] {
+        let help = ignition_lint(dir.path())
+            .args([command, "--help"])
+            .assert()
+            .success();
+        let text = String::from_utf8_lossy(&help.get_output().stdout);
+        for version in IgnitionVersion::EXACT {
+            assert!(text.contains(&version.to_string()), "{command}: {version}");
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -3947,4 +3959,288 @@ fn baseline_with_a_configuration_outside_the_checkout_matches_in_every_checkout(
             checkout.display()
         );
     }
+}
+
+#[test]
+fn ignition_versions_in_one_workspace_and_cache() {
+    let dir = resolved_tempdir();
+    let root = dir.path();
+    for folder in ["Legacy", "Current", "Next"] {
+        let path = root.join(folder);
+        std::fs::create_dir(&path).unwrap();
+        std::fs::write(
+            path.join("view.json"),
+            r#"{"root":{"type":"ia.input.form","children":[{"type":"ia.ai.chat"}]}}"#,
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        root.join("base.toml"),
+        "ignition-version = '8.3'\nselect = ['VIEW003']\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("ignition-lint.toml"),
+        r#"
+extend = "base.toml"
+[[overrides]]
+files = ["Legacy/**"]
+ignition-version = "8.1"
+[[overrides]]
+files = ["Next/**"]
+ignition-version = "2027"
+"#,
+    )
+    .unwrap();
+    let check = || {
+        ignition_lint(root)
+            .args(["check", "--output-format", "concise"])
+            .env("IGNITION_LINT_GATEWAY_VERSION", "2027")
+            .assert()
+            .code(1)
+            .stdout(predicate::str::contains("VIEW003").count(3))
+            .stdout(predicate::str::contains("Legacy").count(2))
+            .stdout(predicate::str::contains("Current").count(1))
+            .stdout(predicate::str::contains("Next").not());
+    };
+    check();
+    ignition_lint(root)
+        .args(["check", "--ignition-version", "2027"])
+        .assert()
+        .success();
+    check();
+    ignition_lint(root)
+        .args(["check", "--isolated", "--select", "VIEW003"])
+        .env("IGNITION_LINT_GATEWAY_VERSION", "2027")
+        .assert()
+        .success();
+    ignition_lint(root)
+        .args(["check", "--ignition-version", "8.2"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("8.2"))
+        .stderr(predicate::str::contains("8.3"));
+    std::fs::remove_file(root.join("ignition-lint.toml")).unwrap();
+    std::fs::write(
+        root.join("pyproject.toml"),
+        "[tool.ignition-lint]\nignition-version = '8.1'\nselect = ['VIEW003']\n",
+    )
+    .unwrap();
+    ignition_lint(root)
+        .args(["check", "--output-format", "concise"])
+        .env("IGNITION_LINT_GATEWAY_VERSION", "2027")
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("VIEW003").count(6));
+    std::fs::write(root.join("ignition-lint.toml"), "ignition-version = '8.2'").unwrap();
+    ignition_lint(root)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("ignition-lint.toml:1:"));
+}
+
+#[test]
+fn ignition_patch_changes_the_cached_api_check() {
+    let dir = resolved_tempdir();
+    let root = dir.path();
+    std::fs::write(
+        root.join("demo.py"),
+        "def load():\n    return system.config.getResources()\n",
+    )
+    .unwrap();
+    let check = |target: &str| {
+        ignition_lint(root)
+            .args([
+                "check",
+                "--ignition-version",
+                target,
+                "--select",
+                "SCR201",
+                "--error-on",
+                "error",
+                "--output-format",
+                "concise",
+                "demo.py",
+            ])
+            .assert()
+    };
+    check("8.3.3")
+        .code(1)
+        .stdout(predicate::str::contains("SCR201 [error]"))
+        .stdout(predicate::str::contains("system.config"));
+    check("8.3.8")
+        .success()
+        .stdout(predicate::str::contains("SCR201").not());
+    check("8.3")
+        .success()
+        .stdout(predicate::str::contains("SCR201 [warning]"))
+        .stdout(predicate::str::contains("8.3.8"));
+    check("8.3.3")
+        .code(1)
+        .stdout(predicate::str::contains("SCR201 [error]"));
+    check("8.3.999")
+        .code(2)
+        .stderr(predicate::str::contains("8.3.999"));
+
+    std::fs::copy(root.join("demo.py"), root.join("upgraded.py")).unwrap();
+    std::fs::write(
+        root.join("ignition-lint.toml"),
+        r#"ignition-version = "8.3.3"
+select = ["SCR201"]
+[[overrides]]
+files = ["upgraded.py"]
+ignition-version = "8.3.8"
+"#,
+    )
+    .unwrap();
+    ignition_lint(root)
+        .args([
+            "check",
+            "--output-format",
+            "concise",
+            "demo.py",
+            "upgraded.py",
+        ])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("SCR201 [error]").count(1))
+        .stdout(predicate::str::contains("demo.py:2:"))
+        .stdout(predicate::str::contains("upgraded.py:").not());
+}
+
+#[test]
+fn ignition_gateway_fallback_only_applies_to_unconfigured_targets() {
+    let dir = resolved_tempdir();
+    let root = dir.path();
+    let show = |gateway: &str, extra: &[&str]| {
+        ignition_lint(root)
+            .env("IGNITION_LINT_GATEWAY_VERSION", gateway)
+            .args(["check", "--show-settings"])
+            .args(extra)
+            .assert()
+            .success()
+    };
+    for version in IgnitionVersion::EXACT {
+        show(&version.to_string(), &[])
+            .stderr("")
+            .stdout(predicate::str::contains(format!(
+                "ignition-version = {version}\n"
+            )));
+    }
+    show("8.3.3 (b2026012009)", &[])
+        .stderr("")
+        .stdout(predicate::str::contains("ignition-version = 8.3.3\n"));
+    for (gateway, fallback) in [("8.1.999", "8.1"), ("8.3.999", "8.3"), ("unknown", "8.3")] {
+        show(gateway, &[])
+            .stderr(predicate::str::contains("warning: no exact API data"))
+            .stderr(predicate::str::contains(gateway))
+            .stdout(predicate::str::contains(format!(
+                "ignition-version = {fallback}\n"
+            )));
+    }
+    std::fs::write(
+        root.join("pyproject.toml"),
+        r#"[tool.ignition-lint]
+ignition-version = "8.3.3"
+[[tool.ignition-lint.overrides]]
+files = ["new/**"]
+ignition-version = "8.3.8"
+"#,
+    )
+    .unwrap();
+    show("8.1.999", &[])
+        .stderr("")
+        .stdout(predicate::str::contains("ignition-version = 8.3.3"));
+    show("8.1.48", &["new/code.py"])
+        .stderr("")
+        .stdout(predicate::str::contains("ignition-version = 8.3.8"));
+    show(
+        "unknown",
+        &["--ignition-version", "2027.2.0-beta3", "new/code.py"],
+    )
+    .stderr("")
+    .stdout(predicate::str::contains(
+        "ignition-version = 2027.2.0-beta3",
+    ));
+}
+
+#[test]
+fn migration_preserves_the_target_for_view_and_library_checks() {
+    let dir = resolved_tempdir();
+    let root = dir.path();
+    std::fs::write(
+        root.join("rule_config.json"),
+        r#"{"PollingIntervalRule":{"kwargs":{"minimum_interval":5000}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("view.json"),
+        r#"{"root":{"type":"ia.input.form"}}"#,
+    )
+    .unwrap();
+    let library = root.join("ignition/script-python/demo");
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::write(root.join("project.json"), r#"{"enabled":true}"#).unwrap();
+    std::fs::write(
+        library.join("resource.json"),
+        r#"{"scope":"A","files":["code.py"]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        library.join("code.py"),
+        "def f():\n    system.db.runQuery('SELECT 1')\n    system.db.execQuery('q')\n",
+    )
+    .unwrap();
+    ignition_lint(root)
+        .args(["migrate", "--ignition-version", "8.1.48", "--dry-run"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("ignition-version = \"8.1.48\""));
+    assert!(!root.join("ignition-lint.toml").exists());
+    ignition_lint(root)
+        .args(["migrate", "--ignition-version", "8.1.48"])
+        .assert()
+        .success();
+    let config = std::fs::read_to_string(root.join("ignition-lint.toml")).unwrap();
+    assert!(config.contains("ignition-version = \"8.1.48\""));
+    assert!(config.contains("minimum-interval = 5000"));
+    let debug = root.join(".ignition-lint/debug");
+    std::fs::create_dir_all(&debug).unwrap();
+    std::fs::write(debug.join("old.py"), "def stale(:").unwrap();
+    ignition_lint(root)
+        .args(["check", "--show-files"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("old.py").not())
+        .stdout(predicate::str::contains("rule_config.json").not())
+        .stdout(predicate::str::contains("code.py"));
+    ignition_lint(root)
+        .args([
+            "check",
+            "--select",
+            "SCR201,SCR204,VIEW003",
+            "--output-format",
+            "concise",
+        ])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("VIEW003"))
+        .stdout(predicate::str::contains(
+            "does not exist in Ignition 8.1.48",
+        ))
+        .stdout(predicate::str::contains("SCR204").not());
+    ignition_lint(root)
+        .args([
+            "check",
+            "--ignition-version",
+            "8.3",
+            "--select",
+            "SCR201,SCR204,VIEW003",
+            "--output-format",
+            "concise",
+        ])
+        .assert()
+        .stdout(predicate::str::contains("SCR204"))
+        .stdout(predicate::str::contains("SCR201").not())
+        .stdout(predicate::str::contains("VIEW003").not());
 }

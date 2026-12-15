@@ -33,3 +33,10 @@ def test_bundled_linter_installed(gateway_logs):
     if not gateway_logs:
         pytest.skip("docker compose logs unavailable")
     assert LINTER_UNAVAILABLE_FRAGMENT not in gateway_logs
+
+
+def test_linter_defaults_to_running_gateway(gateway_logs):
+    image = os.environ.get("IGNITION_IMAGE_TAG")
+    if not gateway_logs or not image:
+        pytest.skip("requires compose logs and a pinned Ignition image")
+    assert f"default Ignition target {image}" in gateway_logs

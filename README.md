@@ -5,7 +5,7 @@
   <img src="docs/assets/logo.svg" alt="ignition-lint" width="360">
 </picture>
 
-<p>A fast linter for Ignition 8.3 projects: Perspective views, Jython scripts, expressions and the references between them.</p>
+<p>A fast linter for Ignition projects: Perspective views, Jython scripts, expressions and the references between them.</p>
 
 <p>
   <a href="https://github.com/Mustry-Solutions/ignition-lint/actions/workflows/ci.yml"><img src="https://github.com/Mustry-Solutions/ignition-lint/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -44,6 +44,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
 
 ## Installation
 
+* **[PyPI](https://pypi.org/project/ignition-lint/).** Run `pip install ignition-lint`.
 * **Prebuilt binary.** The [latest release](https://github.com/Mustry-Solutions/ignition-lint/releases/latest)
   has archives for Linux (x64, arm64), macOS and Windows (x64), with
   checksums in `SHA256SUMS`. Unpack one and put `ignition-lint` on your `PATH`:
@@ -63,7 +64,7 @@ auto-fixes, a language server for editors, and a compatibility mode for
   for Ignition 8.3.3 and newer 8.3, and `Ignition-Lint-2027-<version>.modl`
   for Ignition 2027. See [editors/ignition](editors/ignition/README.md).
 
-A PyPI package is planned. See the
+See the
 [installation page](https://ignition-lint.mustrysolutions.com/installation/) for
 checksums, signatures and builds from source.
 
@@ -86,8 +87,8 @@ It exits with `1` when a finding reaches the `--error-on` level (default
 ## Why
 
 * **Correct.** The parser accepts exactly what Ignition's Jython 2.7 accepts;
-  `system.*` functions, expression functions and components come from a real
-  8.3 gateway. A false positive is a bug.
+  `system.*` functions, expression functions and components come from real
+  Ignition gateways. A false positive is a bug.
 * **Precise.** Every finding has an exact location, also inside scripts and
   expressions embedded in JSON.
 * **Project-aware.** References are checked across the whole project,
@@ -153,6 +154,13 @@ ignition-lint has an equivalent for every ign-lint rule.
 `ignition-lint migrate` converts `rule_config.json` to `ignition-lint.toml`.
 `ignition-lint ign-lint [ARGS]` (or a link named `ign-lint`) keeps ign-lint
 0.6.4's command line and output.
+
+On the development branch, use `ignition-lint migrate --ignition-version 8.1`
+for 8.1 Perspective projects and script libraries. The CLI defaults to 8.3.
+Set `ignition-version` in per-path overrides for mixed repositories. Pin an
+exact release such as `"8.3.8"` or use `"8.3"` for compatibility warnings
+across measured patches. `ignition-lint check --help` lists the available targets. Version selection is not in the 0.3.0 wheel. The 8.1
+target does not include a Designer module or aggregate gateway event scripts.
 
 > [!WARNING]
 > ignition-lint finds more than ign-lint, so a CI gate that passes with

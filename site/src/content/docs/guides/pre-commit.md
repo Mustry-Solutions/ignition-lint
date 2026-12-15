@@ -38,7 +38,7 @@ repos:
         require_serial: true
 ```
 
-Once the package is published to PyPI, pre-commit can install it from a wheel:
+To use a wheel from PyPI, pin a published version in the hook.
 
 ```yaml
 repos:

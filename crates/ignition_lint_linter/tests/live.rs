@@ -14,6 +14,8 @@ use ignition_lint_linter::settings::{LinterSettings, ProjectSettings, RuleSettin
 fn all_rules(root: &Path) -> ProjectSettings {
     let rules = REGISTRY
         .iter()
+        // Only a batch check spawns external pylint. Compare the native rules.
+        .filter(|rule| rule.meta().code != "SCR900")
         .map(|rule| {
             (
                 rule,
@@ -29,6 +31,7 @@ fn all_rules(root: &Path) -> ProjectSettings {
         base: Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         ..ProjectSettings::default()
     }

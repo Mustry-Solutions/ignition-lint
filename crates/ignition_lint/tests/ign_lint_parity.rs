@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 use ignition_lint_config::compat::{CompatMode, parse_rule_config, to_settings};
 use ignition_lint_linter::engine::{CheckOptions, check};
 use ignition_lint_linter::rules::REGISTRY;
+use ignition_lint_linter::settings::IgnitionVersion;
 use ignition_lint_linter::{Applicability, Severity};
 use serde_json::Value;
 
@@ -143,7 +144,12 @@ fn expected_findings(entry: &Value, fixes: Option<&Value>) -> Vec<Finding> {
         .collect()
 }
 
-fn actual_findings(view: &Path, config: &Value, variant: &str) -> Vec<Finding> {
+fn actual_findings(
+    view: &Path,
+    config: &Value,
+    variant: &str,
+    version: IgnitionVersion,
+) -> Vec<Finding> {
     // Like the generator: every variant but `default` disables the rules it
     // does not configure.
     let mut config = config.clone();
@@ -175,6 +181,7 @@ fn actual_findings(view: &Path, config: &Value, variant: &str) -> Vec<Finding> {
     }
     // PylintScriptRule is not compared (see the module documentation).
     let mut base = (*compat.settings.base).clone();
+    base.ignition_version = version;
     base.rules.retain(|rule, _| rule.code() != "SCR900");
     compat.settings.base = std::sync::Arc::new(base);
     let options = CheckOptions::default();
@@ -223,6 +230,16 @@ fn copy_tree(from: &Path, to: &Path) {
 
 #[test]
 fn ign_lint_parity() {
+    for version in [
+        IgnitionVersion::V81,
+        IgnitionVersion::V83,
+        IgnitionVersion::V2027,
+    ] {
+        compare_version(version);
+    }
+}
+
+fn compare_version(version: IgnitionVersion) {
     let root = fixtures();
     let variants: Value =
         serde_json::from_str(&std::fs::read_to_string(root.join("variants.json")).unwrap())
@@ -271,7 +288,7 @@ fn ign_lint_parity() {
                 continue;
             };
             let mut expected = expected_findings(&entry["findings"], entry.get("fixes"));
-            let mut actual = actual_findings(&isolated.join("view.json"), config, variant);
+            let mut actual = actual_findings(&isolated.join("view.json"), config, variant, version);
             expected.sort();
             actual.sort();
             compared += expected.len();

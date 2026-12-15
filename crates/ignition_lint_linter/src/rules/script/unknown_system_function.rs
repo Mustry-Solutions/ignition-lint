@@ -1,7 +1,7 @@
 //! SCR201 unknown-system-function.
 
 use ignition_lint_python::ast::{Expr, ExprContext};
-use ignition_lint_stubs::{Member, system_member, system_members, system_package};
+use ignition_lint_stubs::Member;
 
 use crate::checker::Checker;
 use crate::diagnostic::Severity;
@@ -19,29 +19,34 @@ pub static META: RuleMeta = RuleMeta {
     category: Category::Script,
     default_severity: Severity::Error,
     default_enabled: true,
-    summary: "`system.*` member that does not exist in Ignition 8.3",
+    summary: "`system.*` member missing from the selected Ignition version",
     explanation: r#"## What it does
 
 Reports `system.x.y` (and the legacy alias `fpmi.x.y`) where `y` is not a
 function, constant, object or package of the package `system.x` in any
-scope of Ignition 8.3 (gateway, Vision Client or Designer). Aliases are
+scope of the selected Ignition version (gateway, Vision Client or Designer). Aliases are
 followed: after `db = system.db`, `db.runQery(...)` is checked as
 `system.db.runQery`. The chain is checked up to the first member that is
 not a package: what follows a function, constant or object
 (`system.net.httpClient().get`) is not checked. A local variable named
 `system` that is not an alias of the scripting API is not checked.
 
-The member list comes from the scripting API of a real 8.3 gateway with
+The member list comes from a reference gateway for each version with
 Ignition's standard modules. Third-party modules add their own top-level
 packages (for example a MES module's `system.mes`) and sometimes add
-functions to Ignition's own packages, so by default a name is only
-reported when it is a near miss of a known member of the same package:
-the same name in other letter case, one edit away for names of four or
-more letters, or two edits away for names of eight or more
+functions to Ignition's own packages. By default the rule reports a
+missing name if another supported version provides it or if it closely
+resembles a known member of the same package. A near miss has
+different letter case, one edit for names of four or more letters, or
+up to two edits for names of eight or more
 (`system.tag.readBlockng`, `system.Tag`, `system.datset`). The message
-names the member it probably means. In strict mode every unknown member
+suggests a correction for near misses. In strict mode every unknown member
 of a known package is reported; list the members your modules add in
 `allow`.
+
+An exact release checks that release's API. A family such as `8.3` warns
+when a name exists only on some measured patches. For example, `system.config`
+is present on 8.3.8 and absent on 8.3.3.
 
 ## Why is this bad?
 
@@ -123,6 +128,7 @@ impl ScriptRule for UnknownSystemFunction {
         };
         let options: &Options = cx.options();
         let strict = cx.strict();
+        let version = cx.ignition_version();
         let mut found = Vec::new();
         walk_exprs(&unit.parsed.module.body, &mut |e| {
             let Expr::Attribute(a) = e else { return };
@@ -141,33 +147,67 @@ impl ScriptRule for UnknownSystemFunction {
             }
             // Only members of packages are checked: what follows a
             // function, constant or object is not the API's.
-            if parent != "system" && system_package(parent).is_none() {
+            if parent != "system"
+                && !matches!(version.system_member(parent), Some(Member::Package(_)))
+            {
                 return;
             }
-            if system_member(&path).is_some() || options.allows(&path) {
+            if options.allows(&path) {
                 return;
             }
-            let names: Vec<&str> = system_members(parent)
+            if version.system_member(&path).is_some() {
+                // A new namespace gets one warning, not one per segment.
+                if let Some((yes, no)) =
+                    crate::rules::helpers::patch_difference(version.member_history(&path), |m| {
+                        Some(m.is_some())
+                    })
+                    && (parent == "system" || no.system_member(parent).is_some())
+                {
+                    found.push((a.range, format!(
+                        "`{path}` is available in Ignition {yes} but missing in {no}. Set ignition-version to your gateway release"
+                    ), true));
+                }
+                return;
+            }
+            if let Some((yes, _)) = crate::rules::helpers::patch_difference(
+                version.family().member_history(&path),
+                |m| Some(m.is_some()),
+            ) {
+                found.push((
+                    a.range,
+                    format!(
+                        "`{path}` does not exist in Ignition {version}. It is available in {yes}"
+                    ),
+                    false,
+                ));
+                return;
+            }
+            let names: Vec<&str> = version
+                .system_members(parent)
                 .map(|m| member_name(&m))
                 .filter(|n| !n.starts_with("__"))
                 .collect();
             let suggestion = closest(name, names.iter().copied()).filter(|s| is_near_miss(name, s));
             let what = if parent == "system" {
-                "is not a scripting package of Ignition 8.3"
+                format!("is not a scripting package of Ignition {version}")
             } else {
-                "does not exist in Ignition 8.3"
+                format!("does not exist in Ignition {version}")
             };
             let message = match suggestion {
                 Some(s) => format!("`{path}` {what}; did you mean `{parent}.{s}`?"),
-                None if strict => format!(
+                None if strict || version.known_on_another_line(&path) => format!(
                     "`{path}` {what} (if a module on your gateways adds it, list it in `allow`)"
                 ),
                 None => return,
             };
-            found.push((a.range, message));
+            found.push((a.range, message, false));
         });
-        for (range, message) in found {
-            report(cx, unit, range, message);
+        let warning = cx.severity().min(Severity::Warning);
+        for (range, message, partial) in found {
+            let finding = report(cx, unit, range, message);
+            if partial {
+                finding.severity(warning);
+            }
         }
     }
 }

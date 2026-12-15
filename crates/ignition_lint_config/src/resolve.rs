@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ignition_lint_linter::registry::{Registry, RuleCode, Selector};
-use ignition_lint_linter::settings::{LinterSettings, Override, ProjectSettings, RuleSettings};
+use ignition_lint_linter::settings::{
+    IgnitionVersion, LinterSettings, Override, ProjectSettings, RuleSettings,
+};
 
 use crate::compat::{self, CompatMode};
 use crate::schema::{self, Layer, RawConfig, RawOverride, RawRule};
@@ -127,6 +129,7 @@ fn read_chain(
 struct Merged {
     exclude: Vec<String>,
     unfixable: Option<Vec<Selector>>,
+    ignition_version: Option<IgnitionVersion>,
     strict: Option<bool>,
     projects: Option<Vec<PathBuf>>,
     gateways: Option<Vec<PathBuf>>,
@@ -150,6 +153,7 @@ fn merge(chain: Vec<RawConfig>) -> Merged {
         }
         merged.exclude.extend(raw.extend_exclude);
         merged.unfixable = raw.unfixable.or(merged.unfixable);
+        merged.ignition_version = raw.ignition_version.or(merged.ignition_version);
         merged.strict = raw.strict.or(merged.strict);
         merged.projects = raw.projects.or(merged.projects);
         merged.gateways = raw.gateways.or(merged.gateways);
@@ -286,9 +290,33 @@ fn build_override(
         files: raw.files.clone(),
         disable,
         enable,
+        ignition_version: raw.ignition_version,
         strict: raw.strict,
         severity,
     }
+}
+
+/// Explicit targets are validated when parsed. Only the running gateway may
+/// report a patch newer than the compiled API data.
+fn ignition_version(
+    options: &LoadOptions,
+    configured: Option<IgnitionVersion>,
+    notices: &mut Vec<String>,
+) -> IgnitionVersion {
+    if let Some(version) = options.cli.ignition_version.or(configured) {
+        return version;
+    }
+    let Some(gateway) = options.cli.gateway_version.as_deref() else {
+        return IgnitionVersion::default();
+    };
+    let version = IgnitionVersion::from_gateway(gateway).unwrap_or_default();
+    // The full gateway version may include a build number after a space.
+    if gateway.split_whitespace().next() != Some(version.to_string().as_str()) {
+        notices.push(format!(
+            "no exact API data for gateway version `{gateway}`, using Ignition {version} for files without an explicit target"
+        ));
+    }
+    version
 }
 
 fn whitelist(options: &LoadOptions, read: &mut Vec<PathBuf>) -> Result<Vec<PathBuf>, ConfigError> {
@@ -363,6 +391,7 @@ pub(crate) fn load_source(
             if let Some(strict) = options.cli.strict {
                 base.strict = strict;
             }
+            base.ignition_version = ignition_version(options, None, &mut notices);
             settings.base = Arc::new(base);
             settings.whitelist = whitelist;
             Ok(Configuration {
@@ -417,13 +446,25 @@ pub(crate) fn load_source(
             let overrides = merged
                 .overrides
                 .iter()
-                .map(|o| build_override(registry, &merged.rules, o, &cli))
+                .map(|o| {
+                    let mut ov = build_override(registry, &merged.rules, o, &cli);
+                    if options.cli.ignition_version.is_some() {
+                        ov.ignition_version = None;
+                    }
+                    ov
+                })
                 .collect();
+            let mut notices = Vec::new();
             let settings = ProjectSettings {
                 root: root.clone(),
                 root_is_configured: source.path().is_some(),
                 base: Arc::new(LinterSettings {
                     rules,
+                    ignition_version: ignition_version(
+                        options,
+                        merged.ignition_version,
+                        &mut notices,
+                    ),
                     strict: options.cli.strict.or(merged.strict).unwrap_or(false),
                 }),
                 overrides,
@@ -448,7 +489,7 @@ pub(crate) fn load_source(
                 baseline: merged.baseline,
                 cache_dir: merged.cache_dir,
                 output_format: merged.output_format,
-                notices: Vec::new(),
+                notices,
             })
         }
     }

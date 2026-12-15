@@ -21,7 +21,7 @@ const ruleGroups = readRuleIndex().map((category) => ({
 
 /** Absolute URL of the link preview image; BASE has the trailing slash SITE_URL may lack. */
 const SOCIAL_IMAGE = new URL(`${BASE}social-preview.png`, SITE_URL).href;
-const SOCIAL_IMAGE_ALT = 'ignition-lint: a fast linter for Ignition 8.3 projects';
+const SOCIAL_IMAGE_ALT = 'ignition-lint: a fast linter for Ignition projects';
 
 /**
  * Writes dist/CNAME with the custom domain of SITE_URL. GitHub Pages ignores
@@ -60,7 +60,7 @@ export default defineConfig({
 		starlight({
 			title: 'ignition-lint',
 			description:
-				'A fast, precise linter for Ignition 8.3 projects: Perspective views, Jython 2.7 scripts, expressions and gateway resources.',
+				'A fast, precise linter for Ignition projects: Perspective views, Jython 2.7 scripts, expressions and gateway resources.',
 			logo: { src: './src/assets/mustry-mark.svg', alt: 'Mustry Solutions' },
 			favicon: '/favicon.svg',
 			// Link previews (Slack, LinkedIn, ...). The card is copied from

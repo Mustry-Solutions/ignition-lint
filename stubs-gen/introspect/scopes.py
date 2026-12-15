@@ -146,7 +146,8 @@ def build_scope(scope, loader, unsafe):
     live = []
     walk_live(sm.createLocalsMap()["system"], "system", live)
     hints = []
-    walk_hints(sm.getHintsTree().children().get("system"), "system", hints)
+    if hasattr(sm, "getHintsTree"):
+        walk_hints(sm.getHintsTree().children().get("system"), "system", hints)
     return {"scope": scope, "registrations": log, "live": live, "hints": hints}
 
 

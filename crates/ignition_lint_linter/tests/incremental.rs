@@ -60,6 +60,7 @@ fn settings(root: &Path) -> ProjectSettings {
         base: Arc::new(LinterSettings {
             rules,
             strict: true,
+            ignition_version: Default::default(),
         }),
         ..ProjectSettings::default()
     }

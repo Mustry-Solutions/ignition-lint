@@ -22,11 +22,11 @@ function implemented as a plain Java method (those take positional
 arguments only), and a keyword that is not a parameter name of a function
 implemented in Python.
 
-Unknown keywords of Java functions that accept keywords (`@KeywordArgs`,
-most of the 8.x API) are not reported: some of them parse their arguments
-with `PyArgParser`, which rejects unknown keywords, but others read them
-into a map (`PyArgumentMap`) that silently ignores them, and the stubs do
-not record which one a function uses.
+Java functions marked `@KeywordArgs` can reject or silently ignore unknown
+keywords. For these functions the rule reports a mismatch only if the
+call matches a measured signature on another patch of the same family.
+For example, `system.tag.getConfiguration` has an `overridesOnly` parameter
+on 8.3.6 that is absent on 8.3.3. A family target warns about the difference.
 
 The same exclusions as `SCR202` apply: calls that unpack arguments,
 functions whose parameters the stubs do not know, and, in library
@@ -35,7 +35,7 @@ exists.
 
 ## Why is this bad?
 
-Jython raises `TypeError` when the call runs ("takes no keyword
+Jython can raise `TypeError` when the call runs ("takes no keyword
 arguments" or "unexpected keyword argument").
 
 ## Example
@@ -69,9 +69,13 @@ impl ScriptRule for UnknownSystemKeyword {
         let Some(model) = semantic(cx, unit) else {
             return;
         };
-        for p in arity_problems(model, unit) {
+        for p in arity_problems(cx.ignition_version(), model, unit) {
             if p.keyword {
-                report(cx, unit, p.range, p.message);
+                let warning = cx.severity().min(Severity::Warning);
+                let finding = report(cx, unit, p.range, p.message);
+                if p.partial {
+                    finding.severity(warning);
+                }
             }
         }
     }
@@ -80,6 +84,23 @@ impl ScriptRule for UnknownSystemKeyword {
 #[cfg(test)]
 mod tests {
     use crate::rules::script::testing::*;
+
+    #[test]
+    fn keyword_added_within_a_family() {
+        let fixture = library(
+            "m",
+            "def read():\n    return system.tag.getConfiguration(basePath='[Site]', overridesOnly=True)\n",
+        );
+        let rules = &["SCR202", "SCR203"];
+        let older = fixture.lint_target("8.3.3", rules);
+        assert_eq!(flagged(&older), ["overridesOnly"]);
+        assert_eq!(older[0].severity, crate::diagnostic::Severity::Error);
+        assert!(fixture.lint_target("8.3.6", rules).is_empty());
+        let family = fixture.lint_target("8.3", rules);
+        assert_eq!(flagged(&family), ["overridesOnly"]);
+        assert_eq!(family[0].severity, crate::diagnostic::Severity::Warning);
+        assert!(family[0].message.contains("8.3.6"));
+    }
 
     #[test]
     fn unknown_keywords_of_keyword_functions_are_not_reported() {

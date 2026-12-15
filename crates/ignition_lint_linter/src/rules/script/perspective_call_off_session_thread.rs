@@ -223,7 +223,8 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
         let mut background = Vec::new();
         walk_exprs(&unit.parsed.module.body, &mut |e| {
             let Expr::Call(call) = e else { return };
-            if called_function(model, call).is_some_and(|(p, _)| p == INVOKE_ASYNCHRONOUS)
+            if called_function(cx.ignition_version(), model, call)
+                .is_some_and(|(p, _)| p == INVOKE_ASYNCHRONOUS)
                 && let Some(callable) = argument(call, 0, "function")
             {
                 background.push(Background {
@@ -254,7 +255,7 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
             }
             let mut called = Vec::new();
             for call in body.calls(&unreachable) {
-                if let Some(message) = problem(model, call, &b.runner) {
+                if let Some(message) = problem(cx.ignition_version(), model, call, &b.runner) {
                     found.push((call.range, message, b.callable.range()));
                 } else if let Some(callee) = resolve_callable(cx, unit, model, &call.func) {
                     called.push((callee, b));
@@ -456,8 +457,13 @@ fn resolve_callable<'s>(
 }
 
 /// The message for `call` when it needs the session it does not have.
-fn problem(model: &SemanticModel<'_>, call: &ExprCall, runner: &str) -> Option<String> {
-    let (path, function) = called_function(model, call)?;
+fn problem(
+    version: ignition_lint_stubs::IgnitionVersion,
+    model: &SemanticModel<'_>,
+    call: &ExprCall,
+    runner: &str,
+) -> Option<String> {
+    let (path, function) = called_function(version, model, call)?;
     let name = path.strip_prefix("system.perspective.")?;
     if name == "getProjectInfo" {
         return Some(format!(

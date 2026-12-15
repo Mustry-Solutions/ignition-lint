@@ -1,10 +1,94 @@
-//! Helpers shared by the custom property rules (VIEW006, VIEW012, VIEW013,
-//! VIEW015, VIEW019).
+//! Shared component and custom property checks.
 
+use crate::checker::Checker;
+use crate::diagnostic::Severity;
 use ignition_lint_json::Value;
 use ignition_lint_project::Owner;
-use ignition_lint_project::view::{PropertyDef, View};
+use ignition_lint_project::view::{Component, PropertyDef, View};
+use ignition_lint_stubs::{Additional, ComponentType};
 use ignition_lint_text::TextRange;
+
+pub(super) enum SchemaKeys {
+    Props,
+    Position,
+}
+
+/// Both the JSON object and its propConfig can supply a key. Only report
+/// missing keys on closed schemas, and only once for a bound property.
+pub(super) fn check_schema_keys(
+    cx: &mut Checker<'_, '_>,
+    view: &View<'_>,
+    component: &Component<'_>,
+    ct: &ComponentType,
+    kind: SchemaKeys,
+) {
+    let (category, object) = match kind {
+        SchemaKeys::Props => ("props", component.props),
+        SchemaKeys::Position => ("position", component.position),
+    };
+    let closed = |ty: &ComponentType| match kind {
+        SchemaKeys::Props => ty.props_closed(),
+        SchemaKeys::Position => ty
+            .child_position
+            .is_some_and(|s| matches!(s.additional_properties, Additional::Forbidden)),
+    };
+    if !closed(ct) {
+        return;
+    }
+    let history = cx.ignition_version().component_history(ct.id);
+    let mut seen = Vec::new();
+    let mut check = |key: &str, range| {
+        let declared = |ty: &ComponentType| match kind {
+            SchemaKeys::Props => ty.prop(key).is_some(),
+            SchemaKeys::Position => ty.child_position_prop(key).is_some(),
+        };
+        let difference = crate::rules::helpers::patch_difference(history, |other| {
+            let other = other?;
+            closed(other).then(|| declared(other))
+        });
+        let path = || format!("{}.{category}.{key}", component.path);
+        let id = ct.id;
+        if let Some((yes, no)) = difference {
+            let warning = cx.severity().min(Severity::Warning);
+            cx.report(
+                range,
+                format!(
+                    "`{category}.{key}` on `{id}` is declared in Ignition {yes} but missing in {no}"
+                ),
+            )
+            .node_path(path())
+            .severity(warning);
+        } else if !declared(ct) {
+            let message = match kind {
+                SchemaKeys::Props => format!("`{key}` is not a property of `{id}`"),
+                SchemaKeys::Position => {
+                    format!("`position.{key}` has no effect in a `{id}` parent")
+                }
+            };
+            cx.report(range, message).node_path(path());
+        } else {
+            return false;
+        }
+        true
+    };
+    if let Some(object) = object.and_then(|p| p.as_object()) {
+        for member in &object.members {
+            if check(member.key(), member.key.range()) {
+                seen.push(member.key());
+            }
+        }
+    }
+    for config in view.prop_configs_of(Owner::Component(component.id)) {
+        let name = config.path.name;
+        if config.path.category == category
+            && !name.is_empty()
+            && !seen.contains(&name)
+            && check(name, config.key.range())
+        {
+            seen.push(name);
+        }
+    }
+}
 
 /// The ign-lint path of an owner: `""` for the view, else the component's
 /// ign-lint path (`root.root.children[0].Button`).

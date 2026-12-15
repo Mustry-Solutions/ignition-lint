@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use ignition_lint_linter::settings::IgnitionVersion;
 
 use crate::output::OutputFormat;
 
@@ -10,8 +11,8 @@ use crate::output::OutputFormat;
 #[command(
     name = "ignition-lint",
     version = env!("IGNITION_LINT_VERSION"),
-    about = "A fast linter for Ignition 8.3 projects.",
-    long_about = "A fast linter for Ignition 8.3 projects.\n\n`ignition-lint [PATHS]...` is short for `ignition-lint check [PATHS]...`.\n\nExit status: 0 when no finding reaches the --error-on threshold, 1 when one does (or a fix was applied with --exit-non-zero-on-fix), 2 for usage, configuration and internal errors.",
+    about = "A fast linter for Ignition projects.",
+    long_about = "A fast linter for Ignition projects.\n\n`ignition-lint [PATHS]...` is short for `ignition-lint check [PATHS]...`.\n\nExit status: 0 when no finding reaches the --error-on threshold, 1 when one does (or a fix was applied with --exit-non-zero-on-fix), 2 for usage, configuration and internal errors.",
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -83,8 +84,30 @@ pub enum ListFormat {
     Json,
 }
 
+pub(crate) fn ignition_version_help(action: &str) -> String {
+    let list = |versions: &[IgnitionVersion]| {
+        versions
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    format!(
+        "{action} an Ignition family ({}) or an exact release ({})",
+        list(IgnitionVersion::FAMILIES),
+        list(IgnitionVersion::EXACT)
+    )
+}
+
 #[derive(Debug, Default, Args)]
 pub struct CheckArgs {
+    #[arg(
+        long,
+        value_name = "VERSION",
+        help_heading = "Configuration",
+        help = ignition_version_help("Check every file against")
+    )]
+    pub ignition_version: Option<IgnitionVersion>,
     /// Files or directories to lint [default: .]
     pub paths: Vec<PathBuf>,
 
@@ -239,6 +262,12 @@ pub struct RulesArgs {
 
 #[derive(Debug, Args)]
 pub struct MigrateArgs {
+    #[arg(
+        long,
+        value_name = "VERSION",
+        help = ignition_version_help("Set the migrated configuration to")
+    )]
+    pub ignition_version: Option<IgnitionVersion>,
     /// The ign-lint configuration to convert.
     #[arg(long, value_name = "FILE", default_value = "rule_config.json")]
     pub config: PathBuf,

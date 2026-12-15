@@ -6,11 +6,10 @@ name: Release
 # the VS Code extension through the mustry-solutions Marketplace publisher
 # using the vscode-marketplace environment.
 #
-# To enable PyPI publishing, add a trusted publisher to the existing
-# ignition-lint project. Use owner Mustry-Solutions, repository ignition-lint,
-# workflow release.yml and environment pypi. Then set the repository variable
-# IGNITION_LINT_PYPI_PUBLISH to true. A tag or a manual run with publish_pypi
-# enabled can then publish the wheels and source distribution.
+# The ignition-lint project on PyPI trusts Mustry-Solutions/ignition-lint,
+# workflow release.yml, environment pypi. With the repository variable
+# IGNITION_LINT_PYPI_PUBLISH set to true, a tag or an explicit publish_pypi
+# run publishes the wheels and source distribution.
 #
 # Manual branch runs build by default. Select publish_vscode to publish
 # the VSIX from that branch. A release tag can be rerun after enabling PyPI.

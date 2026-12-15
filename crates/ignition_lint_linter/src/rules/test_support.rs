@@ -99,6 +99,19 @@ impl Fixture {
         self.lint_with(&rules)
     }
 
+    pub fn lint_target(&self, version: &str, rules: &[&str]) -> Vec<Diagnostic> {
+        let rules: Vec<_> = rules.iter().map(|r| (*r, "")).collect();
+        let mut settings = settings(self.root(), &rules);
+        Arc::make_mut(&mut settings.base).ignition_version = version.parse().unwrap();
+        let result = check(
+            &settings,
+            &[self.root().to_path_buf()],
+            &CheckOptions::default(),
+        );
+        assert!(result.errors.is_empty(), "errors: {:?}", result.errors);
+        result.diagnostics
+    }
+
     /// Lints with `rules` enabled (default options) in strict mode.
     pub fn lint_strict(&self, rules: &[&str]) -> Vec<Diagnostic> {
         let rules: Vec<(&str, &str)> = rules.iter().map(|r| (*r, "")).collect();
@@ -320,6 +333,7 @@ pub fn settings(root: &Path, rules: &[(&str, &str)]) -> ProjectSettings {
         base: Arc::new(LinterSettings {
             rules: map,
             strict: false,
+            ignition_version: Default::default(),
         }),
         respect_gitignore: false,
         ..ProjectSettings::default()

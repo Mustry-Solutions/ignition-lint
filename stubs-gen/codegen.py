@@ -91,49 +91,53 @@ def gen_overload(o):
 
 
 def gen_system(data, out):
-    out.append("pub(crate) static PACKAGES: &[Package] = &[")
-    for p in data["packages"]:
-        out.append("    Package { path: %s, scopes: %s }," % (rs_str(p["path"]), rs_scopes(p["scopes"])))
-    out.append("];\n")
+    if data["packages"]:
+        out.append("pub(crate) static PACKAGES: &[Package] = &[")
+        for p in data["packages"]:
+            out.append("    Package { path: %s, scopes: %s }," % (rs_str(p["path"]), rs_scopes(p["scopes"])))
+        out.append("];\n")
 
-    out.append("pub(crate) static FUNCTIONS: &[Function] = &[")
-    for f in data["functions"]:
-        variants = []
-        for v in f["variants"]:
-            variants.append(
-                "FunctionVariant { scopes: %s, deprecated: %s, replacement: %s, hidden: %s, overloads: &[%s] }" % (
-                    rs_scopes(v["scopes"]), "true" if v["deprecated"] else "false",
-                    rs_opt_str(v.get("replacement")), "true" if v["hidden"] else "false",
-                    ", ".join(gen_overload(o) for o in v["overloads"])))
-        out.append("    Function { path: %s, variants: &[%s] }," % (rs_str(f["path"]), ", ".join(variants)))
-    out.append("];\n")
+    if data["functions"]:
+        out.append("pub(crate) static FUNCTIONS: &[Function] = &[")
+        for f in data["functions"]:
+            variants = []
+            for v in f["variants"]:
+                variants.append(
+                    "FunctionVariant { scopes: %s, deprecated: %s, replacement: %s, hidden: %s, overloads: &[%s] }" % (
+                        rs_scopes(v["scopes"]), "true" if v["deprecated"] else "false",
+                        rs_opt_str(v.get("replacement")), "true" if v["hidden"] else "false",
+                        ", ".join(gen_overload(o) for o in v["overloads"])))
+            out.append("    Function { path: %s, variants: &[%s] }," % (rs_str(f["path"]), ", ".join(variants)))
+        out.append("];\n")
 
-    out.append("pub(crate) static CONSTANTS: &[Constant] = &[")
-    for c in data["constants"]:
-        variants = []
-        for v in c["variants"]:
-            t, val = v["type"], v["value"]
-            if t == "bool":
-                value = "ConstValue::Bool(%s)" % ("true" if val else "false")
-            elif t == "int":
-                value = "ConstValue::Int(%d)" % val
-            elif t == "float":
-                value = "ConstValue::Float(%s)" % rs_f64(val)
-            else:
-                value = "ConstValue::Str(%s)" % rs_str(val)
-            variants.append("ConstantVariant { scopes: %s, value: %s }" % (rs_scopes(v["scopes"]), value))
-        out.append("    Constant { path: %s, variants: &[%s] }," % (rs_str(c["path"]), ", ".join(variants)))
-    out.append("];\n")
+    if data["constants"]:
+        out.append("pub(crate) static CONSTANTS: &[Constant] = &[")
+        for c in data["constants"]:
+            variants = []
+            for v in c["variants"]:
+                t, val = v["type"], v["value"]
+                if t == "bool":
+                    value = "ConstValue::Bool(%s)" % ("true" if val else "false")
+                elif t == "int":
+                    value = "ConstValue::Int(%d)" % val
+                elif t == "float":
+                    value = "ConstValue::Float(%s)" % rs_f64(val)
+                else:
+                    value = "ConstValue::Str(%s)" % rs_str(val)
+                variants.append("ConstantVariant { scopes: %s, value: %s }" % (rs_scopes(v["scopes"]), value))
+            out.append("    Constant { path: %s, variants: &[%s] }," % (rs_str(c["path"]), ", ".join(variants)))
+        out.append("];\n")
 
-    out.append("pub(crate) static OBJECTS: &[ScriptObject] = &[")
-    for o in data["objects"]:
-        variants = []
-        for v in o["variants"]:
-            kind = "ObjectKind::Class" if v["kind"] == "class" else "ObjectKind::Instance"
-            variants.append("ObjectVariant { scopes: %s, kind: %s, ty: %s }" % (
-                rs_scopes(v["scopes"]), kind, rs_opt_str(v.get("type"))))
-        out.append("    ScriptObject { path: %s, variants: &[%s] }," % (rs_str(o["path"]), ", ".join(variants)))
-    out.append("];\n")
+    if data["objects"]:
+        out.append("pub(crate) static OBJECTS: &[ScriptObject] = &[")
+        for o in data["objects"]:
+            variants = []
+            for v in o["variants"]:
+                kind = "ObjectKind::Class" if v["kind"] == "class" else "ObjectKind::Instance"
+                variants.append("ObjectVariant { scopes: %s, kind: %s, ty: %s }" % (
+                    rs_scopes(v["scopes"]), kind, rs_opt_str(v.get("type"))))
+            out.append("    ScriptObject { path: %s, variants: &[%s] }," % (rs_str(o["path"]), ", ".join(variants)))
+        out.append("];\n")
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +253,8 @@ def gen_perspective(data, out):
     out.append("pub(crate) static COMPONENT_TYPES: &[ComponentType] = &[")
     out.extend(comps)
     out.append("];\n")
+    if not shared:
+        return
     out.append("pub(crate) static SHARED_SCHEMAS: &[(&str, &Schema)] = &[")
     out.extend(shared)
     out.append("];\n")

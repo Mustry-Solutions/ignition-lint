@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 
 pub use error::ConfigError;
 use ignition_lint_linter::Registry;
-use ignition_lint_linter::settings::ProjectSettings;
+use ignition_lint_linter::settings::{IgnitionVersion, ProjectSettings};
 
 /// Configuration file names, in the order they are tried in each directory.
 /// `iglint.toml` and `.iglint.toml` are the files of the former name.
@@ -55,6 +55,10 @@ pub const OUTPUT_FORMATS: [&str; 11] = [
 /// Settings given on the command line, applied after the files.
 #[derive(Clone, Debug, Default)]
 pub struct CliOverrides {
+    /// Version reported by the running gateway, possibly newer than this binary.
+    pub gateway_version: Option<String>,
+    /// Explicit target for all files, including those with per-path settings.
+    pub ignition_version: Option<IgnitionVersion>,
     pub select: Option<Vec<String>>,
     pub extend_select: Vec<String>,
     pub ignore: Vec<String>,
@@ -114,8 +118,8 @@ pub struct Configuration {
     pub cache_dir: Option<PathBuf>,
     /// `output-format`, one of [`OUTPUT_FORMATS`].
     pub output_format: Option<String>,
-    /// Messages for the user: deprecations and settings that could not be
-    /// carried over from ign-lint.
+    /// Deprecations, gateway version fallbacks and settings that could not
+    /// be carried over from ign-lint.
     pub notices: Vec<String>,
 }
 

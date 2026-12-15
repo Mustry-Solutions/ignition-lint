@@ -23,7 +23,7 @@ Some behaviour that ignition-lint relies on was verified on a running 8.3.3 gate
 
 ## Facts generated from a real gateway
 
-The `system.*` scripting API (packages, functions, overloads, parameters and scopes), the expression functions and the Perspective component schemas are not hand-written. `stubs-gen/run.sh` starts a throwaway 8.3.3 gateway, introspects it, and regenerates the data in `crates/ignition_lint_stubs`. The result is cross-checked against the community type stubs of [ignition-api](https://github.com/ignition-devs/ignition-api) (`stubs-gen/CROSSCHECK.md`), which surfaced 155 functions visible in the Designer that the community stubs do not list.
+The `system.*` scripting API (packages, functions, overloads, parameters and scopes), the expression functions and the Perspective component schemas are not hand-written. `stubs-gen/run.sh` starts a throwaway 8.3.3 gateway, introspects it, and regenerates the data in `crates/ignition_lint_stubs`. Each additional supported release uses the same probe, for example `--target=8.3.8`. Generated tables store only differences from 8.3.3. Releases with identical API or component changes share that table. The 8.3 result is cross-checked against the community type stubs of [ignition-api](https://github.com/ignition-devs/ignition-api) (`stubs-gen/CROSSCHECK.md`), which surfaced 155 functions visible in the Designer that the community stubs do not list.
 
 ## Fuzzing and stress tests
 

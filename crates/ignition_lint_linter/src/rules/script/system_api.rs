@@ -4,7 +4,7 @@
 use ignition_lint_project::RunScope;
 use ignition_lint_python::ast::{Expr, ExprCall};
 use ignition_lint_python_semantic::SemanticModel;
-use ignition_lint_stubs::{Function, OverloadKind, Scope, Scopes};
+use ignition_lint_stubs::{ArityError, Function, Member, OverloadKind, Scope, Scopes};
 
 use crate::rule::ScriptUnit;
 
@@ -62,11 +62,12 @@ pub fn system_path(model: &SemanticModel<'_>, expr: &Expr) -> Option<String> {
 /// The `system.*` function a call calls, with its path as written
 /// (resolved through aliases).
 pub fn called_function(
+    version: ignition_lint_stubs::IgnitionVersion,
     model: &SemanticModel<'_>,
     call: &ExprCall,
 ) -> Option<(String, &'static Function)> {
     let path = system_path(model, &call.func)?;
-    let function = ignition_lint_stubs::system_function(&path)?;
+    let function = version.system_function(&path)?;
     Some((path, function))
 }
 
@@ -107,14 +108,49 @@ pub struct ArityProblem {
     /// An unknown keyword or keywords passed to a function that takes
     /// none (`SCR203`); otherwise a count problem (`SCR202`).
     pub keyword: bool,
+    pub partial: bool,
+}
+
+/// No verdict when the call cannot be checked or belongs to the scope rule.
+/// A Java keyword parser may silently ignore a name outside its signature.
+fn signature<'k>(
+    function: &Function,
+    scope: Option<Scope>,
+    count: usize,
+    keywords: &[&'k str],
+) -> Option<Result<(), (ArityError<'k>, bool)>> {
+    if has_unchecked_overload(function) {
+        return None;
+    }
+    let mut first_error = None;
+    let mut keyword_overloads = false;
+    for variant in function.variants {
+        if scope.is_some_and(|s| !variant.scopes.contains(s)) {
+            continue;
+        }
+        keyword_overloads |= variant
+            .overloads
+            .iter()
+            .any(|o| matches!(o.kind, OverloadKind::Keyword));
+        match ignition_lint_stubs::check_call(variant, count, keywords) {
+            Ok(()) => return Some(Ok(())),
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    first_error.map(|e| Err((e, keyword_overloads)))
 }
 
 /// Checks every countable call to a `system.*` function in the script
 /// against the overloads of the scope(s) the script runs in. Library
 /// modules run in their caller's scope: a call is only a problem when it
 /// fails in every scope where the function exists.
-pub fn arity_problems(model: &SemanticModel<'_>, unit: &ScriptUnit<'_, '_>) -> Vec<ArityProblem> {
-    use ignition_lint_stubs::ArityError;
+pub fn arity_problems(
+    version: ignition_lint_stubs::IgnitionVersion,
+    model: &SemanticModel<'_>,
+    unit: &ScriptUnit<'_, '_>,
+) -> Vec<ArityProblem> {
     let scope = script_scope(unit);
     let mut out = Vec::new();
     crate::rules::script::walk_exprs(&unit.parsed.module.body, &mut |e| {
@@ -122,36 +158,34 @@ pub fn arity_problems(model: &SemanticModel<'_>, unit: &ScriptUnit<'_, '_>) -> V
         if !is_checkable(call) {
             return;
         }
-        let Some((path, function)) = called_function(model, call) else {
+        let Some((path, function)) = called_function(version, model, call) else {
             return;
-        };
-        if has_unchecked_overload(function) {
-            return;
-        }
-        let scopes: Vec<Scope> = match scope {
-            Some(s) => vec![s],
-            None => function.scopes().iter().collect(),
         };
         let keywords = keyword_names(call);
-        let mut first_error = None;
-        let mut keyword_overloads = false;
-        for s in scopes {
-            // Not existing in the scope is `SCR205`'s business.
-            let Some(variant) = function.variant(s) else {
+        let check = |f: &Function| signature(f, scope, call.args.len(), &keywords);
+        let Some(current) = check(function) else {
+            return;
+        };
+        let difference = || {
+            let history = version.family().member_history(&path);
+            crate::rules::helpers::patch_difference(history, |member| {
+                let Member::Function(f) = member? else {
+                    return None;
+                };
+                check(f).map(|result| result.is_ok())
+            })
+        };
+        let (error, keyword_overloads, partial) = if version == version.family()
+            && let Some((yes, no)) = difference()
+        {
+            let Some(Err((e, java))) = no.system_function(&path).and_then(check) else {
                 return;
             };
-            keyword_overloads |= variant
-                .overloads
-                .iter()
-                .any(|o| matches!(o.kind, ignition_lint_stubs::OverloadKind::Keyword));
-            match ignition_lint_stubs::check_call(variant, call.args.len(), &keywords) {
-                Ok(()) => return,
-                Err(e) => {
-                    first_error.get_or_insert(e);
-                }
-            }
-        }
-        let Some(error) = first_error else { return };
+            (e, java, Some((yes, no)))
+        } else {
+            let Err((e, java)) = current else { return };
+            (e, java, None)
+        };
         let keyword_range = |name: &str| {
             call.keywords
                 .iter()
@@ -164,8 +198,9 @@ pub fn arity_problems(model: &SemanticModel<'_>, unit: &ScriptUnit<'_, '_>) -> V
             // (`PyArgumentMap`) that ignores unknown keywords and lets a
             // keyword replace a positional value; only those parsed with
             // `PyArgParser` reject them, and the stubs do not say which.
-            ArityError::UnknownKeyword { .. } | ArityError::DuplicateArgument { .. }
-                if keyword_overloads =>
+            ArityError::DuplicateArgument { .. } if keyword_overloads => return,
+            ArityError::UnknownKeyword { .. }
+                if keyword_overloads && partial.is_none() && difference().is_none() =>
             {
                 return;
             }
@@ -176,8 +211,17 @@ pub fn arity_problems(model: &SemanticModel<'_>, unit: &ScriptUnit<'_, '_>) -> V
         };
         out.push(ArityProblem {
             range: range.unwrap_or(call.range),
-            message: format!("Call to `{path}`: {error}"),
+            message: match partial {
+                Some((yes, no)) => format!(
+                    "Call to `{path}` matches Ignition {yes}. In {no} the signature reports {error}"
+                ),
+                None if keyword_overloads && keyword => {
+                    format!("Call to `{path}` in Ignition {version}: {error}")
+                }
+                None => format!("Call to `{path}`: {error}"),
+            },
             keyword,
+            partial: partial.is_some(),
         });
     });
     out

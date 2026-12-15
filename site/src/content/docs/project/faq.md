@@ -11,7 +11,7 @@ No. ignition-lint is a single binary that reads the project files. Docker and a 
 
 ### Which Ignition versions does it support?
 
-Ignition 8.3. Its scripting API, expression functions, component schemas and resource layout are 8.3's. See [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/#ignition-versions).
+The 0.3.0 CLI targets 8.3. The development branch adds 8.1 project checks and a 2027 preview in the same package. The gateway modules target 8.3 and 2027. See [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/#ignition-versions).
 
 ### Does it lint Vision?
 

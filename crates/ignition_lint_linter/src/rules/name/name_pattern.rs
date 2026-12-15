@@ -601,7 +601,7 @@ impl ViewRule for NamePattern {
             check_components(cx, view, file, rules, options);
         }
         if let Some(rules) = options.rules(NodeType::Property) {
-            for node in properties(view) {
+            for node in properties(view, cx.ignition_version()) {
                 report(cx, NodeType::Property, &node, rules, options, None);
             }
         }
@@ -973,7 +973,7 @@ impl<'v> Guards<'v> {
                 skip.insert(n.range());
             }
         }
-        skip.extend(fixed_schema_strings(view));
+        skip.extend(fixed_schema_strings(view, cx.ignition_version()));
         let mut parsed: FxHashSet<TextRange> =
             view.expressions.iter().map(|e| e.source.range()).collect();
         for b in &view.bindings {
@@ -1210,12 +1210,15 @@ impl<'v> Guards<'v> {
 /// and the keys of a component's `meta` other than `name`. Any other
 /// value of those keys, and every free-text value, still counts (review
 /// round 21).
-fn fixed_schema_strings(view: &View<'_>) -> Vec<TextRange> {
+fn fixed_schema_strings(
+    view: &View<'_>,
+    version: ignition_lint_stubs::IgnitionVersion,
+) -> Vec<TextRange> {
     use ignition_lint_project::perspective_fields::{FieldOwner, is_measured_type};
     let mut out = Vec::new();
     for c in &view.components {
         if let Some(t) = c.type_value.and_then(Value::as_json_string)
-            && ignition_lint_stubs::component_type(t.value()).is_some()
+            && version.component_type(t.value()).is_some()
         {
             out.push(t.range());
         }
@@ -1430,7 +1433,10 @@ const SKIPPED: &[&str] = &[
     ".events.",
 ];
 
-fn properties<'v>(view: &'v View<'v>) -> Vec<Node<'v>> {
+fn properties<'v>(
+    view: &'v View<'v>,
+    version: ignition_lint_stubs::IgnitionVersion,
+) -> Vec<Node<'v>> {
     let mut out = Vec::new();
     let mut seen: FxHashSet<String> = FxHashSet::default();
     let mut walker = PropertyWalker {
@@ -1452,7 +1458,9 @@ fn properties<'v>(view: &'v View<'v>) -> Vec<Node<'v>> {
                 None,
             );
         }
-        if let (Some(props), Some(ct)) = (c.props, c.component_type()) {
+        if let (Some(props), Some(ct)) =
+            (c.props, c.type_id.and_then(|id| version.component_type(id)))
+        {
             walker.walk(
                 props,
                 &format!("{ign}.props"),

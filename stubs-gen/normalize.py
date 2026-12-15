@@ -133,7 +133,9 @@ def keyword_overload(o, hints, required):
     else:
         returns = None
     params = []
-    for n, jt in zip(names, types):
+    # Some 2027 annotations list more names than types.
+    for i, n in enumerate(names):
+        jt = types[i] if i < len(types) else None
         hp = by_name.get(n)
         p = {
             "name": n,
@@ -399,10 +401,20 @@ def write(path, data):
         f.write("\n")
 
 
+def validate_build(raw, build, expected):
+    if build.split()[0] != expected:
+        raise ValueError(f"Expected {expected}, got {build}")
+    for source in ("expression.json", "perspective.json"):
+        if load(raw, source)["ignition_version"] != build:
+            raise ValueError(f"{source} was collected from a different gateway build")
+
+
 def main():
     raw, data = sys.argv[1:3]
+    system = build_system(raw)
+    validate_build(raw, system["build"], IGNITION_VERSION)
     os.makedirs(data, exist_ok=True)
-    write(os.path.join(data, "system.json"), build_system(raw))
+    write(os.path.join(data, "system.json"), system)
     write(os.path.join(data, "expression.json"), build_expression(raw))
     write(os.path.join(data, "perspective.json"), build_perspective(raw))
     write(os.path.join(data, "builtins.json"), build_builtins(raw))

@@ -34,6 +34,7 @@ use ignition_lint_config::compat::{self, CompatMode, CompatSettings, RuleConfig,
 use ignition_lint_linter::diagnostic::Applicability;
 use ignition_lint_linter::discovery::{absolute, slash_path};
 use ignition_lint_linter::engine::{self, CheckOptions, CheckResult, FixMode};
+use ignition_lint_linter::settings::IgnitionVersion;
 use ignition_lint_linter::{Diagnostic, RuleCode, Severity};
 use serde_json::{Value, json};
 
@@ -58,6 +59,13 @@ fn command(program: &str) -> Command {
         .disable_version_flag(true)
         .infer_long_args(true)
         .arg(flag("version", "Show the version and exit"))
+        .arg(
+            Arg::new("ignition-version")
+                .long("ignition-version")
+                .value_name("VERSION")
+                .value_parser(clap::value_parser!(IgnitionVersion))
+                .help(crate::args::ignition_version_help("Check views against")),
+        )
         .arg(
             Arg::new("config")
                 .long("config")
@@ -154,6 +162,7 @@ fn command(program: &str) -> Command {
 
 /// Parsed command line.
 struct Options {
+    ignition_version: Option<IgnitionVersion>,
     config: String,
     files: Option<String>,
     filenames: Vec<String>,
@@ -185,6 +194,7 @@ impl Options {
                 .map(|values| values.cloned().collect::<Vec<_>>())
         };
         Options {
+            ignition_version: m.get_one("ignition-version").copied(),
             config: string("config").unwrap_or_default(),
             files: string("files"),
             filenames: list("filenames").unwrap_or_default(),
@@ -359,8 +369,11 @@ fn run_inner(
             writeln!(out, "❌ No valid rules configured")?;
             return Ok(ExitStatus::Failure);
         }
-        let compat =
+        let mut compat =
             compat::to_settings(&config, environment.registry, cwd, CompatMode::IgnLintOnly);
+        if let Some(version) = options.ignition_version {
+            std::sync::Arc::make_mut(&mut compat.settings.base).ignition_version = version;
+        }
         let mut names = HashMap::new();
         for (name, codes) in &compat.rule_map {
             let canonical = ign_lint_rule(name).map_or(name.as_str(), |r| r.name);

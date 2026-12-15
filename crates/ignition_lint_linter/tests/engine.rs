@@ -35,6 +35,7 @@ fn settings(root: &Path) -> ProjectSettings {
         base: Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         ..ProjectSettings::default()
     }
@@ -250,6 +251,7 @@ fn explicit_loose_python_is_linted_as_jython() {
         base: Arc::new(LinterSettings {
             rules,
             strict: false,
+            ignition_version: Default::default(),
         }),
         ..ProjectSettings::default()
     };

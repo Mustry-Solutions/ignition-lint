@@ -109,6 +109,7 @@ impl ScriptRule for ModuleLevelSideEffect {
             return;
         };
         let mut v = ImportTimeCalls {
+            version: cx.ignition_version(),
             model,
             found: Vec::new(),
         };
@@ -134,6 +135,7 @@ fn is_main_guard(test: &Expr) -> bool {
 }
 
 struct ImportTimeCalls<'m, 's> {
+    version: ignition_lint_stubs::IgnitionVersion,
     model: &'m SemanticModel<'s>,
     found: Vec<(TextRange, String)>,
 }
@@ -168,7 +170,7 @@ impl<'a> Visitor<'a> for ImportTimeCalls<'_, '_> {
             }
             Expr::Call(call) => {
                 let message = if let Some(path) = system_path(self.model, &call.func)
-                    && ignition_lint_stubs::system_function(&path).is_some()
+                    && self.version.system_function(&path).is_some()
                 {
                     (!is_benign(&path)).then(|| {
                         format!("`{path}` runs whenever the module is imported, in the importing script's scope")

@@ -18,7 +18,7 @@ pub static META: RuleMeta = RuleMeta {
     default_enabled: true,
     fix: FixAvailability::Sometimes,
     fix_safety: crate::registry::FixSafety::Unsafe,
-    summary: "`project.`, `shared.` or `app.` prefix that does not exist in 8.3",
+    summary: "`project.`, `shared.` or `app.` prefix missing from the project library",
     explanation: r#"## What it does
 
 Reports `project.x`, `shared.x` and `app.x` where `project`, `shared` or
@@ -106,13 +106,14 @@ impl ScriptRule for LegacyScriptPrefix {
             .project_index()
             .map(|(index, project)| index.library(project));
         for (range, prefix, root, name) in found {
+            let version = cx.ignition_version();
             let message = if root == "app" {
                 format!(
-                    "`app.{name}`: the `app` prefix of legacy application scripts does not exist in Ignition 8.3 (`NameError`)"
+                    "`app.{name}`: the `app` prefix of legacy application scripts does not exist in Ignition {version} (`NameError`)"
                 )
             } else {
                 format!(
-                    "`{root}.{name}`: the `{root}` prefix does not exist in Ignition 8.3 (`NameError`); top-level library packages are globals"
+                    "`{root}.{name}`: the `{root}` prefix does not exist in Ignition {version} (`NameError`); top-level library packages are globals"
                 )
             };
             let fixable = prefix.filter(|_| {
