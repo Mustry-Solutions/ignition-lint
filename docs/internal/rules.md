@@ -205,6 +205,7 @@ Jython builtins).
 | STYLE001 | unknown-style-class | W | yes | - | `props.style.classes` (static) or map output names a missing style class. |
 | STYLE002 | unused-style-class | I | no | - | Style class never referenced. |
 | STYLE003 | empty-style-class | I | yes | - | Style class with no styles. |
+| STYLE004 | unsupported-style-property | W | yes | - | Style class `style` key that Perspective leaves out of the compiled CSS (not one of the 68 `StyleAttribute` keys). |
 
 ## TAG: tags and gateway resources
 

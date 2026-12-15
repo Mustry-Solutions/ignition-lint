@@ -120,6 +120,7 @@ rules![
     style::unknown_style_class,
     style::unused_style_class,
     style::empty_style_class,
+    style::unsupported_style_property,
     tag::unknown_udt_type,
     tag::undefined_udt_parameter,
     tag::unknown_tag_path,

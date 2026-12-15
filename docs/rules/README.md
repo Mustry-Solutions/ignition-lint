@@ -156,6 +156,7 @@ ignition-lint has 111 rules. Rules with *yes* in the Default column run without 
 | [STYLE001](STYLE001.md) | `unknown-style-class` | Style class does not exist | warning | yes |  |
 | [STYLE002](STYLE002.md) | `unused-style-class` | Style class is never referenced | info |  |  |
 | [STYLE003](STYLE003.md) | `empty-style-class` | Style class defines no styles | info | yes |  |
+| [STYLE004](STYLE004.md) | `unsupported-style-property` | Style class property that Perspective leaves out of the compiled class | warning | yes |  |
 
 ## Tags and gateway (`TAG`)
 
