@@ -27,7 +27,7 @@ x = 1  # ignition-lint: ignore[unused-variable, SCR1]
 - `# ignition-lint: ignore-file[...]` suppresses findings in the **whole script**, wherever the comment is. For a script embedded in a view, "the whole script" is that one script (one event action, transform or handler), not the whole view.
 - Inside the brackets go rule codes, code prefixes (`SCR1`) or rule names, separated by commas. Without a list (`# ignition-lint: ignore`), the comment suppresses every rule. Prefer a list: it documents what you meant and does not hide new problems on the same line.
 
-Comments are found with a Python lexer, so `#` inside a string literal is never a suppression.
+Comments are found with a Python lexer, so `#` inside a string literal is never a suppression. Comments with the name used before 0.2.0, `# iglint: ignore[...]`, still work.
 
 A suppression that suppresses nothing is reported by `SCR123` (`unused-suppression`, info). Its fix removes the stale comment, so suppressions do not outlive the code they were written for.
 

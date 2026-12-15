@@ -7,7 +7,7 @@ ignition-lint is a single executable with no runtime dependencies.
 
 ## Prebuilt binaries
 
-[GitHub releases under the new name](https://github.com/Mustry-Solutions/ignition-lint/releases) carry one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
+[GitHub releases](https://github.com/Mustry-Solutions/ignition-lint/releases) carry one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
 
 | Platform | Archive |
 |---|---|
@@ -16,12 +16,12 @@ ignition-lint is a single executable with no runtime dependencies.
 | macOS, Intel and Apple silicon | `ignition-lint-macos.tar.gz` |
 | Windows x86_64 | `ignition-lint-windows-x64.zip` |
 
-Choose a release tag that provides the renamed archives and use that tag for both the archive and its checksums.
+Use the same release tag for the archive and its checksums.
 
 The Linux binaries are statically linked and run on any distribution; the Windows binary does not need the Visual C++ runtime. Unpack the archive and put `ignition-lint` (or `ignition-lint.exe`) on your `PATH`. For example, on Linux x86_64:
 
 ```sh
-release=vX.Y.Z
+release=v0.2.0
 url="https://github.com/Mustry-Solutions/ignition-lint/releases/download/$release"
 curl -sSfLO "$url/ignition-lint-linux-x64.tar.gz"
 curl -sSfLO "$url/SHA256SUMS"
@@ -48,7 +48,7 @@ With Rust 1.90 or newer:
 cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint
 ```
 
-Cargo builds the latest commit of the `main` branch. Use `--tag` to select a release that contains the renamed crate.
+Cargo builds the latest commit of the `main` branch. Add `--tag v0.2.0` to build a release instead.
 
 ## VS Code extension
 
@@ -58,7 +58,7 @@ Install [ignition-lint](https://marketplace.visualstudio.com/items?itemName=must
 code --install-extension mustry-solutions.ignition-lint
 ```
 
-Releases under the new name also provide the extension as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
+Releases also provide the extension as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
 
 See [Editors](/guides/editors/) for its settings.
 
@@ -100,7 +100,7 @@ To build the VS Code extension from source, see `editors/vscode` in the reposito
 ignition-lint --version
 ```
 
-prints the version, the commit and its date, for example `ignition-lint 0.1.0 (5e63b9081 2026-10-24)`.
+prints the version, the commit and its date, for example `ignition-lint 0.2.0 (72b1c5611 2026-12-09)`.
 
 ## Next step
 

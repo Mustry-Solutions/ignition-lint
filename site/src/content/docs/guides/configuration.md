@@ -100,7 +100,7 @@ Option names are kebab-case. Unknown keys and values of the wrong type are error
 
 - `exclude` (top level): paths that are never linted. Setting it replaces the excludes of an `extend`ed file; `extend-exclude` adds to them.
 - `[rules.<rule>] exclude`: paths one rule does not report on.
-- `respect-gitignore` (default `true`): files ignored by `.gitignore`, `.ignore` and Git's excludes are skipped.
+- `respect-gitignore` (default `true`): files ignored by `.gitignore`, `.ignore` and Git's excludes are skipped. They still count for the workspace analysis; they are only not reported.
 
 Globs are relative to the directory of the configuration file and always use `/`, also on Windows. An excluded file is not reported on, but it can still be part of the workspace that cross-resource rules see: excluding a view does not make references to it unknown.
 
@@ -143,7 +143,7 @@ vetted-system-functions = ["system.mes.getThing"]
 vetted-expression-functions = ["myModuleFunction"]
 ```
 
-- `assume-scripts-do-not-read-workspace-files` (default `false`). Every fix edits a file of the workspace, and a script that reads that file (its bytes, size or modification time) would see the edit. So while any code in the workspace may access a workspace file (any file operation whose path is not a literal outside the workspace, or code that is not vetted), every fix is unsafe and says where that code is. Setting this to `true` states that no script reads the files of the workspace. It lifts only this condition, not the other reasons a fix may be unsafe.
+- `assume-scripts-do-not-read-workspace-files` (default `false`). Every fix edits a file of the workspace, and a script that reads that file (its bytes, size or modification time) would see the edit; a script that writes, appends to, renames or deletes one changes what the fix edits, or moves it where a later read sees it. So while any code in the workspace may access a workspace file (any file operation whose path is not a literal outside the workspace, whatever its mode, or code that is not vetted), every fix is unsafe and says where that code is. Setting this to `true` states that no script reads the files of the workspace. It lifts only this condition, not the other reasons a fix may be unsafe.
 - `vetted-system-functions` (default empty). A `system.*` function that Ignition 8.3 does not have (one added by a third-party module) may run code, read a frame or read files, so it keeps the fixes that depend on what code can do from being safe. List the ones you have checked cannot. A path also covers what is read from it: `system.mes.getThing` covers `system.mes.getThing.x`. Paths are `system.<package>.<function>`, without wildcards.
 - `vetted-expression-functions` (default empty). The same for expression functions of third-party modules. Names match in any letter case.
 
@@ -156,7 +156,7 @@ These settings only affect fixes. To silence findings about third-party function
 - `cache-dir`: where the result cache lives (default `.ignition_lint_cache` in the project root). See [Performance and caching](/guides/performance/).
 - `unfixable`: rules whose fixes are never applied.
 - `projects` and `gateways`: more project directories and gateway configuration trees for the workspace (relative to the configuration file). They are analysed with the rest (parent projects, references, the safety of fixes) but only linted when you name them on the command line.
-- `extend`: another configuration file to inherit from, relative to this one. Settings in this file win.
+- `extend`: another configuration file to inherit from, relative to this one: a TOML file with these keys, or a `pyproject.toml` with `[tool.ignition-lint]`. It may extend another file in turn; a cycle is an error. The base is read first and a key this file sets wins. The `select` and `ignore` lists of each file apply in order (base first), `[rules.*]` tables are merged per rule, and `[[overrides]]` entries are added.
 
 ## The command line wins
 

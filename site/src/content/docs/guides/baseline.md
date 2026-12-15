@@ -26,7 +26,7 @@ All checks passed!
 12 finding(s) hidden by the baseline .ignition-lint-baseline.json.
 ```
 
-ignition-lint uses `.ignition-lint-baseline.json` in the project root when it exists. Another file can be set with `baseline = "ci/ignition-lint-baseline.json"` in the configuration or `--baseline FILE` on the command line.
+ignition-lint uses `.ignition-lint-baseline.json` in the project root when it exists (or `.iglint-baseline.json`, the name before 0.2.0). Another file can be set with `baseline = "ci/ignition-lint-baseline.json"` in the configuration or `--baseline FILE` on the command line.
 
 ## How findings are matched
 

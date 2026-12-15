@@ -1,0 +1,67 @@
+name: Bug report
+description: A crash, a wrong exit code, a fix that breaks code, or a problem with the CLI, language server, VS Code extension or Ignition module.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a rule that reports correct code, or misses a real problem, use the "False positive or missed finding" form instead.
+
+        Do not paste content from customer projects. Reduce the problem to a small, hand-written example.
+  - type: input
+    id: version
+    attributes:
+      label: ignition-lint version
+      description: Output of `ignition-lint --version`, or the version of the VS Code extension or Ignition module.
+      placeholder: ignition-lint 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: how-run
+    attributes:
+      label: How was it run?
+      multiple: true
+      options:
+        - Command line
+        - pre-commit
+        - VS Code extension
+        - Language server in another editor
+        - Ignition module
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15, Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and configuration
+      description: The command you ran, if any, and the relevant part of `ignition-lint.toml` (or `pyproject.toml`).
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the full output, error message or panic.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest project, view.json, script or expression that shows the problem. A link to a small public repository also works.
+    validations:
+      required: false
