@@ -21,7 +21,7 @@ Use the same release tag for the archive and its checksums.
 The Linux binaries are statically linked and run on any distribution; the Windows binary does not need the Visual C++ runtime. Unpack the archive and put `ignition-lint` (or `ignition-lint.exe`) on your `PATH`. For example, on Linux x86_64:
 
 ```sh
-release=v0.3.0
+release=v0.4.0
 url="https://github.com/Mustry-Solutions/ignition-lint/releases/download/$release"
 curl -sSfLO "$url/ignition-lint-linux-x64.tar.gz"
 curl -sSfLO "$url/SHA256SUMS"
@@ -48,7 +48,7 @@ With Rust 1.90 or newer:
 cargo install --locked --git https://github.com/Mustry-Solutions/ignition-lint ignition-lint
 ```
 
-Cargo builds the latest commit of the `main` branch. Add `--tag v0.3.0` to build a release instead.
+Cargo builds the latest commit of the `main` branch. Add `--tag v0.4.0` to build a release instead.
 
 ## VS Code extension
 
@@ -100,7 +100,7 @@ To build the VS Code extension from source, see `editors/vscode` in the reposito
 ignition-lint --version
 ```
 
-prints the version, the commit and its date, for example `ignition-lint 0.3.0 (01f09031e 2026-12-15)`.
+prints the installed version, for example `ignition-lint 0.4.0`. Some builds also include the commit and its date.
 
 ## Next step
 

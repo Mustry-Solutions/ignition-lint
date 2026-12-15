@@ -47,7 +47,7 @@ Parity is tested, not claimed: a test compares `ignition-lint ign-lint` with out
 
 - It does not run your project. It reads the files in the repository and knows nothing about the gateway's runtime state, the values in tags or databases, or code it cannot see. See [What ignition-lint does not catch](/what-ignition-lint-does-not-catch/).
 - It does not lint Vision windows and templates (it identifies them, but does not read them). Vision client event scripts (`.py` files) are linted.
-- The CLI defaults to Ignition 8.3. The development branch adds [8.1 project checks and a 2027 preview](/guides/configuration/#ignition-versions).
+- The CLI defaults to Ignition 8.3. Version 0.4.0 adds [8.1 project checks and a 2027 preview](/guides/configuration/#ignition-versions).
 - It is not affiliated with or endorsed by Inductive Automation.
 
 ## Next steps

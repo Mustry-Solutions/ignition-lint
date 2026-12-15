@@ -30,7 +30,7 @@ On an existing project, commit a [baseline](/guides/baseline/) first so that onl
 
 ## Installing ignition-lint in the job
 
-The examples pin release `v0.3.0`. They download a Linux x86_64 binary from [GitHub releases](https://github.com/Mustry-Solutions/ignition-lint/releases) (it is statically linked and runs on any Linux image) and put it on the `PATH`. The archive `ignition-lint-linux-x64.tar.gz` holds a directory of the same name with the `ignition-lint` binary. Change the version in one place to upgrade. The release's `SHA256SUMS` file holds the checksum of every archive, which the GitHub Actions example checks; for a stronger check, compare against a hash you recorded yourself.
+The examples pin release `v0.4.0`. They download a Linux x86_64 binary from [GitHub releases](https://github.com/Mustry-Solutions/ignition-lint/releases) (it is statically linked and runs on any Linux image) and put it on the `PATH`. The archive `ignition-lint-linux-x64.tar.gz` holds a directory of the same name with the `ignition-lint` binary. Change the version in one place to upgrade. The release's `SHA256SUMS` file holds the checksum of every archive, which the GitHub Actions example checks; for a stronger check, compare against a hash you recorded yourself.
 
 An image with Python can install it with `pip install ignition-lint==X.Y.Z`.
 
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install ignition-lint
         env:
-          IGNITION_LINT_VERSION: v0.3.0
+          IGNITION_LINT_VERSION: v0.4.0
         run: |
           cd "$RUNNER_TEMP"
           url="https://github.com/Mustry-Solutions/ignition-lint/releases/download/${IGNITION_LINT_VERSION}"
@@ -91,7 +91,7 @@ GitLab shows Code Quality reports in merge requests:
 ignition-lint:
   image: python:3.12   # any Linux image with curl
   variables:
-    IGNITION_LINT_VERSION: v0.3.0
+    IGNITION_LINT_VERSION: v0.4.0
   script:
     - curl -sSfL -o /tmp/ignition-lint.tar.gz "https://github.com/Mustry-Solutions/ignition-lint/releases/download/${IGNITION_LINT_VERSION}/ignition-lint-linux-x64.tar.gz"
     - tar -xzf /tmp/ignition-lint.tar.gz -C /usr/local/bin --strip-components=1 ignition-lint-linux-x64/ignition-lint
@@ -111,7 +111,7 @@ The `azure` format prints `##vso[task.logissue]` logging commands, which show up
 pool:
   vmImage: ubuntu-latest
 variables:
-  IGNITION_LINT_VERSION: v0.3.0
+  IGNITION_LINT_VERSION: v0.4.0
 steps:
   - script: |
       curl -sSfL "https://github.com/Mustry-Solutions/ignition-lint/releases/download/$(IGNITION_LINT_VERSION)/ignition-lint-linux-x64.tar.gz" \

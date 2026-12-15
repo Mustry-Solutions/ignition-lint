@@ -23,7 +23,7 @@ On the command line, `--config FILE` uses that file instead of searching, and `-
 
 ## Ignition versions
 
-Version selection is available on the development branch after 0.3.0. Install the CLI once. Choose an exact release when you know what the gateway runs. Choose a family such as `"8.3"` to check a project used on multiple patch releases. The following file targets the 8.3 family by default and pins two individual projects.
+Version selection requires ignition-lint 0.4.0 or later. Choose an exact release when you know what the gateway runs. Choose a family such as `"8.3"` to check a project used on multiple patch releases. The following file targets the 8.3 family by default and pins two individual projects.
 
 ```toml
 ignition-version = "8.3"

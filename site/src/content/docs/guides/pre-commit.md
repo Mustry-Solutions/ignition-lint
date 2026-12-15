@@ -13,13 +13,13 @@ description: Run ignition-lint on every commit with pre-commit, as ignition-lint
 
 ## ignition-lint's hooks
 
-Set `rev` to a release tag, such as `v0.3.0`, or to a commit from `main`.
+Set `rev` to a release tag, such as `v0.4.0`, or to a commit from `main`.
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: ignition-lint        # or ignition-lint-fix to apply safe fixes
 ```
@@ -66,7 +66,7 @@ To switch from ign-lint's pre-commit hook, keep its id and change only the repos
 ```yaml
 repos:
   - repo: https://github.com/Mustry-Solutions/ignition-lint   # was bw-design-group/ignition-lint
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: ign-lint
         args: ["--config=rule_config.json", "--ignore-warnings"]   # optional, as before
