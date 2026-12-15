@@ -227,19 +227,31 @@ struct GatewayData {
     udts: FxHashMap<(String, String), Option<UdtHistory>>,
 }
 
+/// (lowercase provider, lowercase definition path, lowercase member).
+type HistoryVisit = (String, String, String);
+
+/// The walk of [`GatewayData::collect_history`]: the definitions on the
+/// current path (to stop at cycles) and those already read (each is read
+/// once, so the walk is linear in the definitions it reaches).
+#[derive(Default)]
+struct HistoryWalk {
+    stack: Vec<HistoryVisit>,
+    done: FxHashSet<HistoryVisit>,
+    values: Vec<bool>,
+}
+
 impl GatewayData {
     /// Adds the `historyEnabled` values the definitions set for `member`
     /// of definition `type_id` (its own, its parents' and those of the
-    /// nested instances it lies in) to `out`. False when a definition is
-    /// missing or ambiguous, a value is not a literal boolean, or the
-    /// definitions form a cycle.
+    /// nested instances it lies in) to `walk.values`. False when a
+    /// definition is missing or ambiguous, a value is not a literal
+    /// boolean, or the definitions form a cycle or nest deeper than 32.
     fn collect_history(
         &self,
         provider: &str,
         type_id: &str,
         member: &str,
-        stack: &mut Vec<(String, String, String)>,
-        out: &mut Vec<bool>,
+        walk: &mut HistoryWalk,
     ) -> bool {
         let (named, path) = definition_path(type_id);
         let key = (named.map_or_else(|| provider.to_owned(), fold), fold(path));
@@ -247,12 +259,18 @@ impl GatewayData {
             return false;
         };
         let visit = (key.0.clone(), key.1.clone(), member.to_owned());
-        if stack.contains(&visit) || stack.len() > 32 {
+        // A definition read before adds no other values.
+        if walk.done.contains(&visit) {
+            return true;
+        }
+        if walk.stack.contains(&visit) || walk.stack.len() > 32 {
             return false;
         }
-        stack.push(visit);
-        let complete = self.collect_from(udt, &key.0, member, stack, out);
-        stack.pop();
+        walk.stack.push(visit);
+        let complete = self.collect_from(udt, &key.0, member, walk);
+        if let Some(visit) = walk.stack.pop() {
+            walk.done.insert(visit);
+        }
         complete
     }
 
@@ -261,24 +279,23 @@ impl GatewayData {
         udt: &UdtHistory,
         provider: &str,
         member: &str,
-        stack: &mut Vec<(String, String, String)>,
-        out: &mut Vec<bool>,
+        walk: &mut HistoryWalk,
     ) -> bool {
         match udt.members.get(member) {
-            Some(Some(v)) => out.push(*v),
+            Some(Some(v)) => walk.values.push(*v),
             Some(None) => return false,
             None => {}
         }
         for (rel, type_id) in &udt.member_instances {
             if let Some(rest) = member.strip_prefix(rel.as_str())
                 && let Some(rest) = rest.strip_prefix('/')
-                && !self.collect_history(provider, type_id, rest, stack, out)
+                && !self.collect_history(provider, type_id, rest, walk)
             {
                 return false;
             }
         }
         match &udt.parent {
-            Some(parent) => self.collect_history(provider, parent, member, stack, out),
+            Some(parent) => self.collect_history(provider, parent, member, walk),
             None => true,
         }
     }
@@ -2383,8 +2400,9 @@ impl<'w> ProjectIndex<'w> {
     /// its parents and the definitions of the nested instances the member
     /// lies in are read; `Some(false)` when none sets it (Ignition's
     /// default). `None` when they disagree, a definition is missing, more
-    /// than one collection of the gateway defines it, or a value is not a
-    /// literal boolean.
+    /// than one collection of the gateway defines it, a value is not a
+    /// literal boolean, or the definitions form a cycle or nest deeper
+    /// than 32.
     pub fn udt_member_history_enabled(
         &self,
         resource: ResourceId,
@@ -2393,17 +2411,11 @@ impl<'w> ProjectIndex<'w> {
         member: &str,
     ) -> Option<bool> {
         let gateway = self.gateway(resource)?;
-        let mut values = Vec::new();
-        if !gateway.collect_history(
-            &fold(provider),
-            type_id,
-            &fold(member),
-            &mut Vec::new(),
-            &mut values,
-        ) {
+        let mut walk = HistoryWalk::default();
+        if !gateway.collect_history(&fold(provider), type_id, &fold(member), &mut walk) {
             return None;
         }
-        match values.split_first() {
+        match walk.values.split_first() {
             None => Some(false),
             Some((first, rest)) if rest.iter().all(|v| v == first) => Some(*first),
             Some(_) => None,

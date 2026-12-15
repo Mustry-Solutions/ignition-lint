@@ -31,8 +31,10 @@ A UDT member, or a member override in a UDT instance, that sets
 `historyProvider` but not `historyEnabled` takes `historyEnabled` from the
 UDT definitions: the instance's definition, its parent definitions and the
 definitions of the nested instances the member lies in. It is checked when
-they enable history; when they disagree, one is missing, or the value is
-bound to a parameter, it is not.
+they enable history. It is not checked when they disagree, a definition is
+missing or defined in more than one collection of the gateway, the value is
+bound to a parameter, or the definitions form a cycle or nest deeper than
+32.
 
 ## Why is this bad?
 
@@ -53,8 +55,8 @@ Use instead:
 {"name": "Speed", "historyEnabled": true, "historyProvider": "Core Historian"}
 ```
 
-A member override of an instance whose UDT definition enables history on
-`Speed` is checked the same way:
+Also reported, when the UDT definition `Motor` enables history on `Speed`
+(the override takes `historyEnabled` from it):
 
 ```json
 {"name": "Motor1", "tagType": "UdtInstance", "typeId": "Motor",
@@ -260,6 +262,124 @@ mod tests {
             paths,
             vec!["[default]B/Off", "[default]_types_/Motor/Speed"]
         );
+    }
+
+    #[test]
+    fn definitions_in_folders_nested_overrides_and_any_case() {
+        let udts_json = r#"[
+            {"name": "Base", "tagType": "UdtType", "tags": [
+                {"name": "F", "tagType": "Folder", "tags": [
+                    {"name": "Speed", "tagType": "AtomicTag", "historyEnabled": true}]}]},
+            {"name": "Fold", "tagType": "Folder", "tags": [
+                {"name": "InFolder", "tagType": "UdtType", "typeId": "BASE", "tags": []}]},
+            {"name": "Line", "tagType": "UdtType", "tags": [
+                {"name": "M", "tagType": "UdtInstance", "typeId": "Fold/InFolder", "tags": [
+                    {"name": "F", "tagType": "Folder", "tags": [
+                        {"name": "Speed", "tagType": "AtomicTag", "historyProvider": "Gone"}]}]}]}]"#;
+        let instances = format!(
+            "[{}]",
+            [
+                member("A", "fold/infolder", &["f", "SPEED"], "Gone"),
+                r#"{"name": "B", "tagType": "UdtInstance", "typeId": "Base", "tags": [
+                    {"name": "F", "tagType": "Folder", "tags": [
+                        {"name": "Speed", "tagType": "AtomicTag", "historyProvider": "Gone"}]}]}"#
+                    .to_owned(),
+            ]
+            .join(",")
+        );
+        let d = tags(udts(historian(gateway()), udts_json), "[]", &instances).lint(&["TAG004"]);
+        let paths: Vec<_> = d.iter().filter_map(|d| d.node_path.as_deref()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                "[default]A/f/SPEED",
+                "[default]B/F/Speed",
+                "[default]_types_/Line/M/F/Speed",
+            ]
+        );
+    }
+
+    #[test]
+    fn cycles_are_unknown() {
+        let udts_json = r#"[
+            {"name": "A", "tagType": "UdtType", "typeId": "B", "tags": []},
+            {"name": "B", "tagType": "UdtType", "typeId": "A", "tags": [
+                {"name": "Speed", "tagType": "AtomicTag", "historyEnabled": true}]}]"#;
+        let instances = format!("[{}]", member("I", "A", &["Speed"], "Gone"));
+        let f = tags(udts(historian(gateway()), udts_json), "[]", &instances);
+        assert!(f.lint(&["TAG004"]).is_empty());
+    }
+
+    /// Each definition `Dk` inherits from `D(k+1)` and holds one as `a`:
+    /// the walk reaches the definitions by exponentially many routes and
+    /// must read each once.
+    #[test]
+    fn many_routes_to_one_definition_are_read_once() {
+        let n = 28;
+        let mut defs: Vec<String> = (0..n)
+            .map(|k| {
+                format!(
+                    r#"{{"name": "D{k}", "tagType": "UdtType", "typeId": "D{next}", "tags": [
+                        {{"name": "a", "tagType": "UdtInstance", "typeId": "D{next}"}}]}}"#,
+                    next = k + 1
+                )
+            })
+            .collect();
+        defs.push(format!(
+            r#"{{"name": "D{n}", "tagType": "UdtType", "tags": [
+                {{"name": "x", "tagType": "AtomicTag", "historyEnabled": true}}]}}"#
+        ));
+        let mut path = vec!["a"; 8];
+        path.push("x");
+        let instances = format!("[{}]", member("I", "D0", &path, "Gone"));
+        let f = tags(
+            udts(historian(gateway()), &format!("[{}]", defs.join(","))),
+            "[]",
+            &instances,
+        );
+        let started = std::time::Instant::now();
+        let d = f.lint(&["TAG004"]);
+        assert_eq!(flagged(&d), vec!["\"Gone\""]);
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    }
+
+    /// A second collection `dev` of the default gateway, inheriting from
+    /// `core`.
+    fn dev(f: Fixture) -> Fixture {
+        f.file(
+            "gw/dev/config-mode.json",
+            r#"{"title": "dev", "parent": "core"}"#,
+        )
+    }
+
+    #[test]
+    fn every_collection_of_the_gateway_counts() {
+        let f = tags(dev(gateway()), TAGS, "[]");
+        let f = f.resource(
+            "gw/dev/com.inductiveautomation.historian/historian-provider/Core Historian",
+            &[("config.json", r#"{"profile": {}, "settings": {}}"#)],
+        );
+        assert_eq!(flagged(&f.lint(&["TAG004"])), vec!["\"Gone\""]);
+    }
+
+    #[test]
+    fn a_definition_in_two_collections_is_unknown() {
+        let f = udts(historian(dev(gateway())), UDTS);
+        let f = f
+            .file(
+                "gw/dev/ignition/tag-type-definition/default/unary-resource.json",
+                r#"{"scope": "G", "version": 1, "restricted": false, "overridable": true,
+                    "files": ["udts.json"], "attributes": {"config": {}}}"#,
+            )
+            .file(
+                "gw/dev/ignition/tag-type-definition/default/udts.json",
+                r#"[{"name": "Motor", "tagType": "UdtType", "typeId": "Base", "tags": []}]"#,
+            );
+        let instances = format!("[{}]", member("I", "Motor", &["Speed"], "Gone"));
+        // `Motor` depends on the gateway's deployment mode: neither the
+        // instance nor `Motor`'s own member is decided (with `Motor` in
+        // `core` only, both are reported).
+        assert!(tags(f, "[]", &instances).lint(&["TAG004"]).is_empty());
     }
 
     /// A gateway (collection `core` in `dir`, inheriting from `system`,
