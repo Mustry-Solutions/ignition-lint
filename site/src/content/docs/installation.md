@@ -7,7 +7,7 @@ ignition-lint is a single executable with no runtime dependencies.
 
 ## Prebuilt binaries
 
-[GitHub releases under the new name](https://github.com/Mustry-Solutions/ignition-lint/releases) carry one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
+[GitHub releases](https://github.com/Mustry-Solutions/ignition-lint/releases) carry one archive per platform, and `SHA256SUMS` with their checksums. Each archive holds a directory of the same name with the binary, the README and the licenses:
 
 | Platform | Archive |
 |---|---|
@@ -58,7 +58,7 @@ Install [ignition-lint](https://marketplace.visualstudio.com/items?itemName=must
 code --install-extension mustry-solutions.ignition-lint
 ```
 
-Releases under the new name also provide the extension as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
+Releases also provide the extension as `ignition-lint-vscode.vsix`, for machines without Marketplace access: `code --install-extension ignition-lint-vscode.vsix`.
 
 See [Editors](/guides/editors/) for its settings.
 
@@ -100,7 +100,7 @@ To build the VS Code extension from source, see `editors/vscode` in the reposito
 ignition-lint --version
 ```
 
-prints the version, the commit and its date, for example `ignition-lint 0.1.0 (5e63b9081 2026-10-24)`.
+prints the version, the commit and its date, for example `ignition-lint 0.2.0 (72b1c5611 2026-12-09)`.
 
 ## Next step
 
