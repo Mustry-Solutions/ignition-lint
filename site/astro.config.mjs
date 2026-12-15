@@ -19,6 +19,10 @@ const ruleGroups = readRuleIndex().map((category) => ({
 	})),
 }));
 
+/** Absolute URL of the link preview image; BASE has the trailing slash SITE_URL may lack. */
+const SOCIAL_IMAGE = new URL(`${BASE}social-preview.png`, SITE_URL).href;
+const SOCIAL_IMAGE_ALT = 'ignition-lint: a fast linter for Ignition 8.3 projects';
+
 /**
  * Writes dist/CNAME with the custom domain of SITE_URL. GitHub Pages ignores
  * the file when a workflow deploys the site (the domain is set in the
@@ -62,11 +66,12 @@ export default defineConfig({
 			// Link previews (Slack, LinkedIn, ...). The card is copied from
 			// docs/assets by scripts/sync-docs.mjs; previews need an absolute URL.
 			head: [
-				{ tag: 'meta', attrs: { property: 'og:image', content: new URL('social-preview.png', SITE_URL).href } },
+				{ tag: 'meta', attrs: { property: 'og:image', content: SOCIAL_IMAGE } },
 				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
 				{ tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
-				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'ignition-lint: a fast linter for Ignition 8.3 projects' } },
-				{ tag: 'meta', attrs: { name: 'twitter:image', content: new URL('social-preview.png', SITE_URL).href } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: SOCIAL_IMAGE_ALT } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: SOCIAL_IMAGE } },
+				{ tag: 'meta', attrs: { name: 'twitter:image:alt', content: SOCIAL_IMAGE_ALT } },
 			],
 			customCss: ['./src/styles/mustry.css'],
 			social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
