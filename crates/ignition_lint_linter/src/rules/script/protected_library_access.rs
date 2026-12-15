@@ -40,7 +40,10 @@ does `from shop.orders import repo`). Reading, assigning and deleting
 the name are all reported. The finding is on the private name.
 
 A name is private when it starts with `_` and is not `_` itself or a
-special name (`__name__`); `__name` counts, as it does for pylint.
+special name (`__name__`). This is pylint's definition, so a name with
+two leading underscores and no trailing ones (`shop.orders.repo.__secret`)
+is private too and is reported: at module level Python does not mangle
+it, and the underscores mark it as internal all the same.
 
 Not reported:
 
@@ -97,7 +100,10 @@ def place(order):
   (`*` matches any characters including dots, `?` one character). Test
   code commonly does: `allow = ["tests.*"]` covers every module below
   the `tests` package. Scripts that are not library modules (views,
-  events, WebDev) are never allowed.
+  events, WebDev) are never allowed. A pattern that can never match a
+  dotted module path (`tests/*`, an empty part such as `tests.`, a
+  character other than letters, digits, `_`, `.`, `*` and `?`) is a
+  configuration error.
 "#,
     options: &[OptionMeta {
         name: "allow",
@@ -120,9 +126,37 @@ struct Options {
 }
 
 fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
-    Ok(Box::new(Options {
-        allow: r.string_list("allow")?,
-    }))
+    let allow = r.string_list("allow")?;
+    if let Some(p) = allow.iter().find(|p| !can_match_module_path(p)) {
+        let dotted = p.replace(['/', '\\'], ".");
+        let hint = if dotted != *p && can_match_module_path(&dotted) {
+            format!("; use `{dotted}`")
+        } else {
+            String::new()
+        };
+        return Err(format!(
+            "`allow` pattern `{p}` can never match a library module path: module paths are dotted names such as `tests.orders`, with wildcards `*` and `?`{hint}"
+        ));
+    }
+    Ok(Box::new(Options { allow }))
+}
+
+/// Whether glob `pattern` can match some dotted module path: segments of
+/// `[_a-zA-Z][_a-zA-Z0-9]*` (`is_valid_module_path`) joined by dots. Dots in
+/// the pattern are literal, so a part between them without a wildcard is a
+/// whole segment and must be a valid name; no part may be empty.
+fn can_match_module_path(pattern: &str) -> bool {
+    pattern.split('.').all(|part| {
+        let valid = |c: char| c == '_' || c.is_ascii_alphanumeric();
+        if part.contains(['*', '?']) {
+            part.chars().all(|c| c == '*' || c == '?' || valid(c))
+        } else {
+            part.chars()
+                .next()
+                .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
+                && part.chars().all(valid)
+        }
+    })
 }
 
 struct ProtectedLibraryAccess;
@@ -347,6 +381,46 @@ mod tests {
         );
         let d = f.lint_with(&[("SCR308", r#"allow = ["*"]"#)]);
         assert_eq!(decoded_flagged(&d), ["_insert"]);
+    }
+
+    /// Patterns that can never match a dotted module path are errors; a
+    /// slash form gets the dotted form as a hint.
+    #[test]
+    fn allow_patterns_that_never_match_are_errors() {
+        use crate::options::OptionReader;
+        use crate::rules::test_support::options_from_toml;
+        let parse = |toml: &str| {
+            let values = options_from_toml(toml);
+            super::parse_options(&OptionReader::new(&super::META, &values)).map(|_| ())
+        };
+        for ok in [
+            "",
+            r#"allow = []"#,
+            r#"allow = ["tests.*", "tests", "*_test", "app.?ests.x1", "_x.y", "*"]"#,
+        ] {
+            assert!(parse(ok).is_ok(), "{ok}");
+        }
+        let error = parse(r#"allow = ["tests.*", "tests/*"]"#).unwrap_err();
+        assert!(error.contains("`tests/*`"), "{error}");
+        assert!(error.ends_with("; use `tests.*`"), "{error}");
+        assert!(
+            parse(r#"allow = ["tests\\orders"]"#)
+                .unwrap_err()
+                .ends_with("; use `tests.orders`")
+        );
+        for bad in [
+            "", "tests.", ".tests", "tests..x", "1tests", "tests.1x", "tests-x", "tests x",
+            "/tests/*",
+        ] {
+            let error = parse(&format!("allow = [{bad:?}]")).unwrap_err();
+            assert!(error.contains("can never match"), "{bad}: {error}");
+        }
+        // `/tests/*` has no valid dotted form (`.tests.*`): no hint.
+        assert!(
+            !parse(r#"allow = ["/tests/*"]"#)
+                .unwrap_err()
+                .contains("use `")
+        );
     }
 
     /// Embedded scripts are never the module: every location reports, at
