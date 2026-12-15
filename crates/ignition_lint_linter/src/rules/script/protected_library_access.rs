@@ -2,8 +2,9 @@
 
 use ignition_lint_project::LibraryLookup;
 use ignition_lint_project::model::ModelData;
-use ignition_lint_python::ast::Expr;
+use ignition_lint_python::ast::{Expr, Stmt};
 use ignition_lint_python_semantic::UnboundNames;
+use ignition_lint_text::{Ranged, TextRange};
 
 use crate::checker::Checker;
 use crate::diagnostic::Severity;
@@ -12,7 +13,7 @@ use crate::registry::{Category, OptionMeta, OptionType, RuleMeta};
 use crate::rule::{Hook, ParsedOptions, Phase, RuleImpl, ScriptRule, ScriptUnit};
 use crate::rules::helpers::wildcard_match;
 use crate::rules::refs::unknown_library_member::resolve_for_findings;
-use crate::rules::script::{report, semantic, walk_exprs};
+use crate::rules::script::{report, semantic, walk_exprs, walk_stmts};
 use crate::script_facts::calls::qualified;
 
 pub static META: RuleMeta = RuleMeta {
@@ -43,7 +44,9 @@ A name is private when it starts with `_` and is not `_` itself or a
 special name (`__name__`). This is pylint's definition, so a name with
 two leading underscores and no trailing ones (`shop.orders.repo.__secret`)
 is private too and is reported: at module level Python does not mangle
-it, and the underscores mark it as internal all the same.
+it, and the underscores mark it as internal all the same. Inside a class
+body (and the methods in it) Python mangles it to `_Class__secret`,
+another name, so it is not reported there.
 
 Not reported:
 
@@ -143,18 +146,18 @@ fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
 
 /// Whether glob `pattern` can match some dotted module path: segments of
 /// `[_a-zA-Z][_a-zA-Z0-9]*` (`is_valid_module_path`) joined by dots. Dots in
-/// the pattern are literal, so a part between them without a wildcard is a
+/// the pattern are literal, so every part between them starts a segment
+/// (and cannot start with a digit), and a part without a wildcard is a
 /// whole segment and must be a valid name; no part may be empty.
 fn can_match_module_path(pattern: &str) -> bool {
     pattern.split('.').all(|part| {
         let valid = |c: char| c == '_' || c.is_ascii_alphanumeric();
+        let first = part.chars().next();
         if part.contains(['*', '?']) {
-            part.chars().all(|c| c == '*' || c == '?' || valid(c))
+            first.is_some_and(|c| !c.is_ascii_digit())
+                && part.chars().all(|c| c == '*' || c == '?' || valid(c))
         } else {
-            part.chars()
-                .next()
-                .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
-                && part.chars().all(valid)
+            first.is_some_and(|c| c == '_' || c.is_ascii_alphabetic()) && part.chars().all(valid)
         }
     })
 }
@@ -188,10 +191,25 @@ impl ScriptRule for ProtectedLibraryAccess {
             return;
         };
         let library = index.library(project);
+        // Jython mangles `x.__name` in a class body to `x._Class__name`
+        // (unless the class name is only underscores).
+        let mut class_bodies: Vec<TextRange> = Vec::new();
+        walk_stmts(&unit.parsed.module.body, &mut |s| {
+            if let Stmt::ClassDef(c) = s
+                && !c.name.as_str().trim_start_matches('_').is_empty()
+                && let (Some(first), Some(last)) = (c.body.first(), c.body.last())
+            {
+                class_bodies.push(TextRange::new(first.range().start(), last.range().end()));
+            }
+        });
         let mut found = Vec::new();
         walk_exprs(&unit.parsed.module.body, &mut |e| {
             let Expr::Attribute(a) = e else { return };
             if !is_private(&a.attr.id) {
+                return;
+            }
+            if a.attr.id.starts_with("__") && class_bodies.iter().any(|r| r.contains_range(a.range))
+            {
                 return;
             }
             let Some(prefix) = qualified(model, &a.value, UnboundNames::Reject) else {
@@ -324,11 +342,18 @@ mod tests {
         }
     }
 
-    /// `__name` is private as well (pylint reports it too).
+    /// `__name` is private as well (pylint reports it too), except in a
+    /// class body, where Jython reads `_C__secret` instead.
     #[test]
     fn double_underscore_names_are_private() {
-        let f = project("app/main", "shop.orders.repo.__secret\n");
-        assert_eq!(flagged(&f.lint(&["SCR308"])), ["__secret"]);
+        let f = project(
+            "app/main",
+            "shop.orders.repo.__secret\nclass C(shop.orders.repo.__base):\n\tx = shop.orders.repo.__secret\n\tdef f(self):\n\t\treturn shop.orders.repo.__secret, shop.orders.repo._insert\nclass __(object):\n\ty = shop.orders.repo.__secret\n",
+        );
+        assert_eq!(
+            flagged(&f.lint(&["SCR308"])),
+            ["__secret", "__base", "_insert", "__secret"]
+        );
     }
 
     /// A module whose names are dynamic is still a module, so its private
@@ -410,7 +435,7 @@ mod tests {
         );
         for bad in [
             "", "tests.", ".tests", "tests..x", "1tests", "tests.1x", "tests-x", "tests x",
-            "/tests/*",
+            "/tests/*", "1*", "tests.1*", "tests.2?",
         ] {
             let error = parse(&format!("allow = [{bad:?}]")).unwrap_err();
             assert!(error.contains("can never match"), "{bad}: {error}");
