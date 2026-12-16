@@ -1035,6 +1035,11 @@ resolved statically.
 Classes are compiled to CSS class `psc-<path>` (slashes escaped), which the
 project `stylesheet.css` can target.
 
+In exports from 8.3.3 and 8.3.11, both the base and a hover variant store
+keyframes under `animation.keyframes`. For example, a class with just
+`{"base":{"animation":{"keyframes":{"0%":{"opacity":"0"},"100%":{"opacity":"1"}}}}}`
+compiles to an animation. The percentage keys never appear in `style`.
+
 ### 7.2 Page configuration (`page-config/config.json`)
 
 ```json
