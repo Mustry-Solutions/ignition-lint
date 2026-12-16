@@ -110,7 +110,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: bin-*
           path: bin
@@ -188,11 +188,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: wheel-x86_64-pc-windows-msvc-native
           path: built
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: bin-win32-x64
           path: bin
@@ -246,7 +246,7 @@ jobs:
           cache: npm
           cache-dependency-path: editors/vscode/package-lock.json
       - run: npm ci
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: bin-*
           path: bin
@@ -320,7 +320,7 @@ jobs:
           cache-dependency-path: |
             editors/ignition/**/*.gradle.kts
             editors/ignition/gradle/libs.versions.toml
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: archives
           path: ${{ runner.temp }}/archives
@@ -400,7 +400,7 @@ jobs:
       attestations: write
     steps:
       # The wheels and the sdist too: PyPI serves the same bytes.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{archives,vscode,modl*,wheel-*,sdist}"
           path: dist
@@ -419,7 +419,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{archives,vscode,modl*}"
           path: dist
@@ -454,7 +454,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{wheel-*,sdist}"
           path: dist
@@ -477,7 +477,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: vscode
           path: dist
