@@ -257,15 +257,11 @@ model or the driver.
    `Ignition-Lint-X.Y.Z.modl` to a draft GitHub release. The module bundles
    the archives of the same run, and the repository variable `MODULE_ID`
    sets its id (see the `modl` job in `.github/workflows/release.yml`).
-   A tag build signs `ignition-lint.exe` and every file in both modules with
-   Mustry Solutions BV's DigiCert certificate through KeyLocker (the `SM_*`
-   secrets), attests the provenance of every attached file and of the
-   wheels, and fails when a signature is missing or wrong, or when the tag
-   is not on `main`. Each signed file costs one signature from the yearly
-   allowance, eleven per release. A run started by hand builds unsigned
-   unless its `sign` or `publish_pypi` input is checked, which only works on
-   `main`: the signing jobs use the `signing` environment, which only `main`
-   and `v*` tags can use. A run started by hand on a tag always signs. Check the
+   DigiCert KeyLocker signs only the two Ignition modules. Each contains
+   five files, for ten signatures per release. The Windows executable ships
+   unsigned. GitHub attests the provenance of the release files and wheels.
+   Only a tag pushed on a commit from `main` signs the modules. Manual
+   runs build unsigned modules, including when publishing to PyPI. Check the
    draft and publish it by hand.
 3. The workflow publishes the VSIX to the Marketplace. Choose an extension
    version newer than the one already listed when releasing an updated VSIX.
