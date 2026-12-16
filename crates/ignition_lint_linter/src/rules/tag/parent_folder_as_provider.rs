@@ -34,7 +34,8 @@ up": the tag reads `Bad_NotFound` with the message
 `Unknown provider. [..]`. One folder up is `[.]` (the folder of the
 tag) followed by `..`: `{[.]../X}`. Verified on Ignition 8.3.3 and
 8.3.11, for an expression tag in a plain folder and for a member of a
-UDT definition.
+UDT definition. Spaces and tabs just inside the braces are ignored,
+so `{ [..]X }` has the same problem.
 
 Only tags that evaluate their expression are checked: tags with
 `valueSource` `expr`. A UDT member, or a member override in a UDT
@@ -248,6 +249,30 @@ mod tests {
         assert_eq!(
             d[0].node_path.as_deref(),
             Some("[default]Line/Motor/A.expression")
+        );
+    }
+
+    #[test]
+    fn padding_inside_braces_is_outside_the_tag_path() {
+        let f = tags(
+            gateway(),
+            &folder(&[
+                expression_tag("A", "{ [..]Speed } + {\t[..]/Speed} + { [.]../Speed }"),
+                expression_tag("B", "{ [default]Line/Speed } + {  [default]Line/Nope\t}"),
+                expression_tag("C", "{ [..]Speed.Quality.X}"),
+            ]),
+            "[]",
+        );
+        assert_eq!(flagged(&f.lint(&["TAG008"])), ["[..]", "[..]"]);
+        assert_eq!(flagged(&f.lint(&["TAG003"])), ["[default]Line/Nope"]);
+        let path = tags_path(&f);
+        let original = std::fs::read_to_string(&path).expect("read");
+        let fixed = f.fixed(&[("TAG008", "")], true, &path);
+        assert_eq!(
+            fixed,
+            original
+                .replace("{ [..]Speed }", "{ [.]../Speed }")
+                .replace("[..]/Speed", "[.]../Speed")
         );
     }
 

@@ -757,6 +757,7 @@ fn tag_configuration_workspace(code: &str, extra: &str) -> tempfile::TempDir {
 #[test]
 fn fixes_are_unsafe_when_scripts_read_tag_configuration() {
     let expression_tag = r#", {"name": "E", "tagType": "AtomicTag", "valueSource": "expr", "dataType": "String", "expression": "toStr({[.]T.eventScripts})"}"#;
+    let padded = expression_tag.replace("{[.]T.eventScripts}", "{ [.]T.eventScripts }");
     let value = "def f():\n    return system.tag.readBlocking(['[default]T'])[0].value\n";
     for (case, code, extra, what) in [
         (
@@ -781,6 +782,12 @@ fn fixes_are_unsafe_when_scripts_read_tag_configuration() {
             "expression tag",
             value,
             expression_tag,
+            "tag path `[.]T.eventScripts`",
+        ),
+        (
+            "expression tag with spaces",
+            value,
+            padded.as_str(),
             "tag path `[.]T.eventScripts`",
         ),
     ] {

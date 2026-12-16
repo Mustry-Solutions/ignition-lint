@@ -16,6 +16,8 @@ from 0.1.0 on.
 
 - `SCR125` now checks the indentation before a backslash that starts a
   statement on a line of its own.
+- `TAG008` and `TAG003` now recognise bracketed tag paths with spaces or
+  tabs inside the braces of an expression tag, such as `{ [..]Speed }`.
 
 ## [0.4.0] - 2026-12-15
 
