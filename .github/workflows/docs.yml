@@ -17,6 +17,7 @@ on:
       - "CHANGELOG.md"
       - "CONTRIBUTING.md"
       - ".github/workflows/docs.yml"
+      - ".github/workflows/docs-build.yml"
 
 permissions:
   contents: read
@@ -27,27 +28,7 @@ concurrency:
 
 jobs:
   build:
-    name: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: site
-    steps:
-      - uses: actions/checkout@v5
-      # At least the `engines` version of site/package.json (Astro checks it).
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: npm ci
-      # Copies docs/rules (written by `ignition-lint generate-docs`; the CI workflow
-      # checks that they are up to date) and the other documents, then builds.
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site/dist
+    uses: ./.github/workflows/docs-build.yml
 
   deploy:
     name: deploy
