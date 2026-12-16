@@ -168,7 +168,7 @@ jobs:
           chmod -R 0777 docker/projects-runtime
       - name: Start the gateway
         run: $COMPOSE up -d --wait
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
