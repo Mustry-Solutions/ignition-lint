@@ -332,7 +332,7 @@ pub fn timestamp(now: SystemTime) -> String {
 fn timestamp_in(now: SystemTime, zone: &jiff::tz::TimeZone) -> String {
     let instant = jiff::Timestamp::try_from(now).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
     instant
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .strftime("%Y-%m-%d %H:%M:%S")
         .to_string()
 }
