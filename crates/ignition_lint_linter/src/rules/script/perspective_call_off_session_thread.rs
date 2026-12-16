@@ -1,15 +1,20 @@
 //! SCR207 perspective-call-off-session-thread.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use ignition_lint_project::RunScope;
 use ignition_lint_project::library::{LibraryLookup, ParameterKind, SymbolKind};
-use ignition_lint_python::ast::{Arguments, Expr, ExprCall, Stmt, StmtIf, StmtWhile};
+use ignition_lint_python::ast::{
+    Arguments, Expr, ExprCall, ExprDictComp, ExprGeneratorExp, ExprListComp, ExprSetComp, Stmt,
+    StmtIf, StmtWhile,
+};
 use ignition_lint_python::visitor::{Visitor, walk_expr, walk_stmt};
 use ignition_lint_python_semantic::{BindingKind, Resolution, SemanticModel};
 use ignition_lint_stubs::Scope;
 use ignition_lint_text::{Ranged, TextRange};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::checker::Checker;
 use crate::diagnostic::Severity;
@@ -85,6 +90,23 @@ def notify(msg, sessionId=None):
         system.perspective.sendMessage("note", {"msg": msg}, sessionId=sessionId)
 ```
 
+The exception is a callback that option `result-callbacks` says its
+helper calls with results of its own. There the helper gives the
+required parameters, not code that chooses the path, so a call under a
+test of one of them fails whenever it runs and is reported, as in
+`if result: system.perspective.closePopup("p")` in an `onDone`. This
+applies only to a lambda, or to a function no other code of the script
+names and other scripts cannot reach (not a module-level function of a
+library module): one the script also calls itself may choose the path.
+A test of a parameter whose value the callback passes on as `sessionId`
+is still left out: by keyword to any call, by position to a
+`system.perspective` function, to a parameter named `sessionId` of a
+function of another library module, to a parameter of a function of the
+script that passes it on the same way, or in an unpacked `*args` or
+`**kwargs`, read directly or through names assigned from it (also as a
+loop or comprehension variable). So is a test of a parameter with a default (it
+may keep it) or of `*args` and `**kwargs`.
+
 Functions, lambdas and
 generator expressions that it only defines are not followed (they run
 only if and when something calls them), nor are functions of other
@@ -141,13 +163,28 @@ def runAction(self, event):
   An argument passed by keyword is matched by name; a positional argument
   is matched when the library function's signature is known (a plain
   function of the project library).
+* `result-callbacks` (default `{}`): parameters listed in
+  `async-callbacks` whose function the helper calls with arguments of its
+  own (its results), never with values its caller passed through:
+  `result-callbacks = { "shop.ui.background.run" = ["onDone"] }`. Such a
+  function's calls under a test of its required parameters are reported
+  too (see above). Leave out a parameter the helper may call with its
+  caller's arguments, such as `work(*args)`.
 "#,
-    options: &[OptionMeta {
-        name: "async-callbacks",
-        ty: OptionType::Table,
-        default: "{}",
-        description: "Library functions (full path) and the names of their parameters whose function runs on a background thread.",
-    }],
+    options: &[
+        OptionMeta {
+            name: "async-callbacks",
+            ty: OptionType::Table,
+            default: "{}",
+            description: "Library functions (full path) and the names of their parameters whose function runs on a background thread.",
+        },
+        OptionMeta {
+            name: "result-callbacks",
+            ty: OptionType::Table,
+            default: "{}",
+            description: "Parameters listed in `async-callbacks` whose function the helper calls with its own results.",
+        },
+    ],
     ..RuleMeta::DEFAULT
 };
 
@@ -161,6 +198,9 @@ pub static RULE: RuleImpl = RuleImpl {
 struct Options {
     /// Library function path to the names of its background parameters.
     async_callbacks: BTreeMap<String, Vec<String>>,
+    /// The same, for the parameters whose function the helper calls with
+    /// its own results.
+    result_callbacks: BTreeMap<String, Vec<String>>,
 }
 
 fn is_identifier(s: &str) -> bool {
@@ -171,30 +211,54 @@ fn is_identifier(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
-    let mut async_callbacks = BTreeMap::new();
-    for (key, value) in r.table("async-callbacks")? {
+/// A table of library function paths to parameter names.
+fn parameter_table(
+    r: &OptionReader<'_>,
+    option: &str,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let mut out = BTreeMap::new();
+    for (key, value) in r.table(option)? {
         // A library function lives in a module: `package.function` at
         // least.
         if !key.contains('.') || !key.split('.').all(is_identifier) {
             return Err(format!(
-                "`async-callbacks` of SCR207: `{key}` is not a library function path (`package.module.function`)"
+                "`{option}` of SCR207: `{key}` is not a library function path (`package.module.function`)"
             ));
         }
         let names = value
             .as_string_list()
             .filter(|l| l.iter().all(|n| is_identifier(n)))
             .ok_or_else(|| {
-                format!("`async-callbacks` of SCR207: the value of `{key}` must be an array of parameter names")
+                format!(
+                    "`{option}` of SCR207: the value of `{key}` must be an array of parameter names"
+                )
             })?;
         if names.is_empty() {
             return Err(format!(
-                "`async-callbacks` of SCR207: `{key}` lists no parameter names, so it never matches"
+                "`{option}` of SCR207: `{key}` lists no parameter names, so it never matches"
             ));
         }
-        async_callbacks.insert(key, names.into_iter().map(str::to_owned).collect());
+        out.insert(key, names.into_iter().map(str::to_owned).collect());
     }
-    Ok(Box::new(Options { async_callbacks }))
+    Ok(out)
+}
+
+fn parse_options(r: &OptionReader<'_>) -> Result<ParsedOptions, String> {
+    let async_callbacks = parameter_table(r, "async-callbacks")?;
+    let result_callbacks = parameter_table(r, "result-callbacks")?;
+    for (key, names) in &result_callbacks {
+        for name in names {
+            if !async_callbacks.get(key).is_some_and(|l| l.contains(name)) {
+                return Err(format!(
+                    "`result-callbacks` of SCR207: `{name}` of `{key}` is not listed in `async-callbacks`, so it never matches"
+                ));
+            }
+        }
+    }
+    Ok(Box::new(Options {
+        async_callbacks,
+        result_callbacks,
+    }))
 }
 
 struct PerspectiveCallOffSessionThread;
@@ -205,6 +269,9 @@ struct Background<'s> {
     callable: &'s Expr,
     /// What runs it: `system.util.invokeAsynchronous` or a helper path.
     runner: String,
+    /// Whether what runs it gives its arguments itself: a parameter listed
+    /// in `result-callbacks`.
+    runner_gives_arguments: bool,
 }
 
 impl ScriptRule for PerspectiveCallOffSessionThread {
@@ -230,6 +297,7 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
                 background.push(Background {
                     callable,
                     runner: format!("`{INVOKE_ASYNCHRONOUS}`"),
+                    runner_gives_arguments: false,
                 });
             }
         });
@@ -242,23 +310,48 @@ impl ScriptRule for PerspectiveCallOffSessionThread {
             .iter()
             .map(|(s, _)| s.range())
             .collect();
-        let mut seen: FxHashSet<TextRange> = FxHashSet::default();
+        // A function is followed once as a background function whose
+        // runner gives its arguments and once as one other code calls: the
+        // first skips fewer tests (`Body::calls`).
+        let mut seen: FxHashSet<(TextRange, bool)> = FxHashSet::default();
+        let mut reported: FxHashSet<TextRange> = FxHashSet::default();
         let mut found: Vec<(TextRange, String, TextRange)> = Vec::new();
-        let mut work: Vec<(Body<'_>, &Background<'_>)> = background
+        let mut work: Vec<(Body<'_>, &Background<'_>, bool)> = background
             .iter()
-            .filter_map(|b| Some((resolve_callable(cx, unit, model, b.callable)?, b)))
+            .filter_map(|b| {
+                Some((
+                    resolve_callable(cx, unit, model, b.callable)?,
+                    b,
+                    b.runner_gives_arguments && only_passed_here(unit, model, b.callable),
+                ))
+            })
             .collect();
         work.reverse();
-        while let Some((body, b)) = work.pop() {
-            if !seen.insert(body.range()) {
+        let resolve = |e| resolve_callable(cx, unit, model, e);
+        let library_session = if work.iter().any(|(_, _, given)| *given) {
+            library_session_positions(cx, unit)
+        } else {
+            FxHashMap::default()
+        };
+        let reader = Reader {
+            version: cx.ignition_version(),
+            model,
+            resolve: &resolve,
+            library_session: &library_session,
+            params: RefCell::default(),
+        };
+        while let Some((body, b, given)) = work.pop() {
+            if !seen.insert((body.range(), given)) {
                 continue;
             }
             let mut called = Vec::new();
-            for call in body.calls(&unreachable) {
+            for call in body.calls(&reader, &unreachable, given) {
                 if let Some(message) = problem(cx.ignition_version(), model, call, &b.runner) {
-                    found.push((call.range, message, b.callable.range()));
-                } else if let Some(callee) = resolve_callable(cx, unit, model, &call.func) {
-                    called.push((callee, b));
+                    if reported.insert(call.range) {
+                        found.push((call.range, message, b.callable.range()));
+                    }
+                } else if let Some(callee) = resolve(&call.func) {
+                    called.push((callee, b, false));
                 }
             }
             work.extend(called.into_iter().rev());
@@ -321,13 +414,14 @@ fn helper_callables<'s>(
             }
             _ => (u.dotted.clone(), None),
         };
-        let Some(names) = options
+        let Some((key, names)) = options
             .async_callbacks
-            .get(&path)
-            .or_else(|| options.async_callbacks.get(&u.dotted))
+            .get_key_value(&path)
+            .or_else(|| options.async_callbacks.get_key_value(&u.dotted))
         else {
             continue;
         };
+        let results = options.result_callbacks.get(key);
         for name in names {
             let by_keyword = call
                 .keywords
@@ -346,10 +440,32 @@ fn helper_callables<'s>(
                 out.push(Background {
                     callable,
                     runner: format!("`{path}`, listed in `async-callbacks`"),
+                    runner_gives_arguments: results.is_some_and(|l| l.contains(name)),
                 });
             }
         }
     }
+}
+
+/// Whether nothing but this argument can call `callable`: a lambda, or a
+/// name no other code of the script reads and other scripts cannot reach
+/// (not a module-level function of a library module).
+fn only_passed_here(unit: &ScriptUnit<'_, '_>, model: &SemanticModel<'_>, callable: &Expr) -> bool {
+    let Expr::Name(n) = callable else {
+        return matches!(callable, Expr::Lambda(_));
+    };
+    let Some(r) = model.reference_at(n.range) else {
+        return false;
+    };
+    if r.resolution == Resolution::Global && unit.script.run_scope == RunScope::Library {
+        return false;
+    }
+    let Some(id) = r.bindings.iter().next() else {
+        return false;
+    };
+    !model
+        .references()
+        .any(|(_, other)| other.range != n.range && other.bindings.iter().any(|b| b == id))
 }
 
 /// The code a background function runs.
@@ -375,13 +491,40 @@ impl<'s> Body<'s> {
     /// The calls that run when the function is called, whatever it is
     /// given: not those after a statement that ends the code, nor those
     /// under a test of the function's own parameters.
-    fn calls(&self, unreachable: &FxHashSet<TextRange>) -> Vec<&'s ExprCall> {
+    ///
+    /// Which parameters count depends on who gives them. A function the
+    /// background function calls gets its arguments from that code, which
+    /// chooses the path: all its parameters count, and so they do for any
+    /// background function by default. When what runs the function gives
+    /// its required parameters itself (`given`: a `result-callbacks`
+    /// function that nothing else calls), a call under a test of them
+    /// fails whenever it runs: they count only when the function passes
+    /// their value on as `sessionId`. A parameter with a default may keep
+    /// it, and `*args` and `**kwargs` may be empty: they still count.
+    fn calls(
+        &self,
+        reader: &Reader<'_, 's>,
+        unreachable: &FxHashSet<TextRange>,
+        given: bool,
+    ) -> Vec<&'s ExprCall> {
         let args: &'s Arguments = match self {
             Body::Def(_, a, _) | Body::Lambda(_, a, _) => a,
         };
         let mut params = Vec::new();
         args.args.iter().for_each(|a| param_names(a, &mut params));
         params.extend(args.vararg.iter().chain(&args.kwarg).map(|n| n.as_str()));
+        if given {
+            let mut required = Vec::new();
+            let without_default = args.args.len().saturating_sub(args.defaults.len());
+            args.args
+                .iter()
+                .take(without_default)
+                .for_each(|a| param_names(a, &mut required));
+            if !required.is_empty() {
+                let session = self.session_names(reader);
+                params.retain(|p| !required.contains(p) || session.contains(p));
+            }
+        }
         let mut calls = Calls {
             out: Vec::new(),
             params: &params,
@@ -394,6 +537,80 @@ impl<'s> Body<'s> {
             Body::Lambda(e, ..) => calls.visit_expr(e),
         }
         calls.out
+    }
+
+    /// The names whose value reaches a `sessionId` argument in the
+    /// function: read by the argument, or by what is assigned to such a
+    /// name (also as a loop or comprehension variable).
+    fn session_names(&self, reader: &Reader<'_, 's>) -> FxHashSet<&'s str> {
+        let mut flow = SessionFlow {
+            reader,
+            names: FxHashSet::default(),
+            assignments: Vec::new(),
+        };
+        self.visit(&mut flow);
+        let mut names = flow.names;
+        loop {
+            let before = names.len();
+            for (target, value) in &flow.assignments {
+                if names.contains(target) {
+                    names_read(value, &mut names);
+                }
+            }
+            if names.len() == before {
+                return names;
+            }
+        }
+    }
+
+    /// The parameters whose value reaches a `sessionId` argument, each with
+    /// its position when it can be given positionally. Worked out once per
+    /// function; a function met again while its own is being worked out
+    /// (recursion) counts all its parameters.
+    fn session_params(&self, reader: &Reader<'_, 's>) -> Rc<SessionParams<'s>> {
+        let range = self.range();
+        match reader.params.borrow().get(&range) {
+            Some(Some(known)) => return known.clone(),
+            Some(None) => return Rc::new(self.params_where(|_| true)),
+            None => {}
+        }
+        reader.params.borrow_mut().insert(range, None);
+        let session = self.session_names(reader);
+        let known = Rc::new(self.params_where(|n| session.contains(n)));
+        reader
+            .params
+            .borrow_mut()
+            .insert(range, Some(known.clone()));
+        known
+    }
+
+    /// The parameters, with their positions, that bind a name `pick` takes.
+    fn params_where(&self, pick: impl Fn(&str) -> bool) -> SessionParams<'s> {
+        let args: &'s Arguments = match self {
+            Body::Def(_, a, _) | Body::Lambda(_, a, _) => a,
+        };
+        let session = |n: &str| pick(n);
+        let mut out: Vec<(&'s str, Option<usize>)> = args
+            .args
+            .iter()
+            .enumerate()
+            .filter_map(|(i, a)| match a {
+                Expr::Name(n) if session(&n.id) => Some((&*n.id, Some(i))),
+                _ => None,
+            })
+            .collect();
+        // A name inside a tuple parameter is only given positionally, as
+        // part of its tuple: the whole argument counts.
+        for (i, a) in args.args.iter().enumerate() {
+            if let Expr::Tuple(_) = a {
+                let mut names = Vec::new();
+                param_names(a, &mut names);
+                if names.iter().any(|n| session(n)) {
+                    out.push(("", Some(i)));
+                }
+            }
+        }
+        out
     }
 
     /// Whether calling the function runs none of it: it is a generator.
@@ -637,6 +854,169 @@ impl<'s> Visitor<'s> for ReadsName<'_, 's> {
             self.1 = true;
         }
         not_nested_expr(self, expr);
+    }
+}
+
+/// The names `expr` reads, added to `out`.
+fn names_read<'s>(expr: &'s Expr, out: &mut FxHashSet<&'s str>) {
+    struct Names<'o, 's>(&'o mut FxHashSet<&'s str>);
+    impl<'s> Visitor<'s> for Names<'_, 's> {
+        fn visit_expr(&mut self, expr: &'s Expr) {
+            if let Expr::Name(n) = expr {
+                self.0.insert(&n.id);
+            }
+            walk_expr(self, expr);
+        }
+    }
+    Names(out).visit_expr(expr);
+}
+
+/// Parameters that a function passes on as `sessionId`, with their
+/// positions.
+type SessionParams<'s> = Vec<(&'s str, Option<usize>)>;
+
+/// How to read the functions of a script: what `system.*` calls reach,
+/// and which function of the script a called name runs.
+struct Reader<'r, 's> {
+    version: ignition_lint_stubs::IgnitionVersion,
+    model: &'r SemanticModel<'s>,
+    resolve: &'r dyn Fn(&'s Expr) -> Option<Body<'s>>,
+    /// Calls of functions of other library modules: the positions of their
+    /// parameters named `sessionId`.
+    library_session: &'r FxHashMap<TextRange, Vec<usize>>,
+    /// `Body::session_params` of each function, `None` while it is being
+    /// worked out.
+    params: RefCell<FxHashMap<TextRange, Option<Rc<SessionParams<'s>>>>>,
+}
+
+/// The calls in the script of functions of other library modules that
+/// have a positional parameter named `sessionId`, with its positions.
+fn library_session_positions(
+    cx: &Checker<'_, '_>,
+    unit: &ScriptUnit<'_, '_>,
+) -> FxHashMap<TextRange, Vec<usize>> {
+    let mut out = FxHashMap::default();
+    let (Some(uses), Some((index, project))) = (library_uses(cx, unit), cx.project_index()) else {
+        return out;
+    };
+    for u in uses {
+        let Some(call) = u.call else { continue };
+        if let LibraryLookup::Symbol {
+            symbol, rest: 0, ..
+        } = resolve_for_findings(index, project, &u.dotted)
+            && let SymbolKind::Function(signature) = &symbol.kind
+        {
+            let positions: Vec<usize> = signature
+                .params
+                .iter()
+                .take_while(|p| p.kind == ParameterKind::Positional)
+                .enumerate()
+                .filter(|(_, p)| p.name == "sessionId")
+                .map(|(i, _)| i)
+                .collect();
+            if !positions.is_empty() {
+                out.insert(call.range, positions);
+            }
+        }
+    }
+    out
+}
+
+/// Collects the names read by `sessionId` arguments and the assignments
+/// to names, anywhere in a function. A `sessionId` argument is one passed
+/// by keyword to any call, by position to a `system.perspective` function,
+/// for a parameter of a function of the script that passes that parameter
+/// on as `sessionId` itself, or for a parameter named `sessionId` of a
+/// function of another library module; an unpacked `*args` or `**kwargs`
+/// counts as one. It errs towards more names: each one only keeps a test
+/// of a parameter from being reported.
+struct SessionFlow<'f, 'r, 's> {
+    reader: &'f Reader<'r, 's>,
+    names: FxHashSet<&'s str>,
+    /// Each name an assignment stores, with the value it assigns.
+    assignments: Vec<(&'s str, &'s Expr)>,
+}
+
+impl<'s> SessionFlow<'_, '_, 's> {
+    fn session_arguments(&self, call: &'s ExprCall) -> Vec<&'s Expr> {
+        if let Some(k) = call.keywords.iter().find(|k| k.arg.as_str() == "sessionId") {
+            return vec![&k.value];
+        }
+        if let Some((path, function)) =
+            called_function(self.reader.version, self.reader.model, call)
+        {
+            let index = path.strip_prefix("system.perspective.").and_then(|_| {
+                function
+                    .variant(Scope::Gateway)?
+                    .keyword_overload()?
+                    .params
+                    .iter()
+                    .position(|p| p.name == Some("sessionId"))
+            });
+            return index.and_then(|i| call.args.get(i)).into_iter().collect();
+        }
+        if let Some(positions) = self.reader.library_session.get(&call.range) {
+            return positions.iter().filter_map(|i| call.args.get(*i)).collect();
+        }
+        let Some(callee) = (self.reader.resolve)(&call.func) else {
+            return Vec::new();
+        };
+        let params = callee.session_params(self.reader);
+        let mut out = Vec::new();
+        for &(name, position) in params.iter() {
+            if let Some(k) = call
+                .keywords
+                .iter()
+                .find(|k| !name.is_empty() && k.arg.as_str() == name)
+            {
+                out.push(&k.value);
+            } else if let Some(a) = position.and_then(|i| call.args.get(i)) {
+                out.push(a);
+            }
+        }
+        out
+    }
+
+    fn assign(&mut self, target: &'s Expr, value: &'s Expr) {
+        let mut targets = Vec::new();
+        param_names(target, &mut targets);
+        self.assignments
+            .extend(targets.into_iter().map(|t| (t, value)));
+    }
+}
+
+impl<'s> Visitor<'s> for SessionFlow<'_, '_, 's> {
+    fn visit_stmt(&mut self, stmt: &'s Stmt) {
+        match stmt {
+            Stmt::Assign(a) => a.targets.iter().for_each(|t| self.assign(t, &a.value)),
+            Stmt::For(f) => self.assign(&f.target, &f.iter),
+            _ => {}
+        }
+        walk_stmt(self, stmt);
+    }
+
+    fn visit_expr(&mut self, expr: &'s Expr) {
+        match expr {
+            Expr::Call(call) => {
+                for argument in self.session_arguments(call) {
+                    names_read(argument, &mut self.names);
+                }
+                // An unpacked `*args` or `**kwargs` may carry `sessionId`.
+                for unpacked in call.starargs.iter().chain(&call.kwargs) {
+                    names_read(unpacked, &mut self.names);
+                }
+            }
+            Expr::ListComp(ExprListComp { generators, .. })
+            | Expr::SetComp(ExprSetComp { generators, .. })
+            | Expr::DictComp(ExprDictComp { generators, .. })
+            | Expr::GeneratorExp(ExprGeneratorExp { generators, .. }) => {
+                generators
+                    .iter()
+                    .for_each(|g| self.assign(&g.target, &g.iter));
+            }
+            _ => {}
+        }
+        walk_expr(self, expr);
     }
 }
 
@@ -941,6 +1321,215 @@ mod tests {
         );
     }
 
+    const RESULTS: &str = r#"async-callbacks = { "shop.ui.background.run" = ["work", "onDone"] }
+result-callbacks = { "shop.ui.background.run" = ["onDone"] }"#;
+
+    #[test]
+    fn result_callbacks_that_test_what_they_are_given() {
+        // Each callback is nested in `click`, as in a view event; the
+        // option is about `onDone` only.
+        let callbacks = [
+            (
+                "onDone",
+                "guarded",
+                "def guarded(result):\n    if result:\n        system.perspective.closePopup('a')\n",
+            ),
+            (
+                "onDone",
+                "early",
+                "def early(result):\n    if not result:\n        return\n    system.perspective.closePopup('b')\n",
+            ),
+            (
+                "onDone",
+                "short",
+                "def short(result):\n    result and system.perspective.closePopup('c')\n",
+            ),
+            (
+                "onDone",
+                "tupled",
+                "def tupled((ok, extra)):\n    if ok:\n        system.perspective.closePopup('t')\n",
+            ),
+            (
+                "onDone",
+                "ternary",
+                "def ternary(result):\n    system.perspective.closePopup('g') if result else None\n",
+            ),
+            (
+                "onDone",
+                "looping",
+                "def looping(result):\n    while result:\n        system.perspective.closePopup('h')\n        result = None\n",
+            ),
+            (
+                "onDone",
+                "later",
+                "later = lambda r: r and system.perspective.closePopup('f')\n",
+            ),
+            (
+                "onDone",
+                "both",
+                "def both(result):\n    if result:\n        system.perspective.closePopup('d')\n",
+            ),
+            (
+                "onDone",
+                "callsBoth",
+                "def callsBoth(result):\n    both(result)\n",
+            ),
+            (
+                "onDone",
+                "show",
+                "def show(result):\n    if result is None:\n        system.perspective.closePopup('s')\n",
+            ),
+            (
+                "onDone",
+                "keyword",
+                "def keyword(result, ctx):\n    if ctx:\n        system.perspective.navigate('/s', sessionId=ctx['sessionId'])\n    else:\n        system.perspective.navigate('/k')\n",
+            ),
+            (
+                "onDone",
+                "chain",
+                "def chain(result, ctx):\n    if ctx:\n        a = ctx\n        sid = a['sessionId']\n        system.perspective.refresh(sessionId=sid)\n        return\n    system.perspective.refresh()\n",
+            ),
+            (
+                "onDone",
+                "positional",
+                "def positional(result, ctx):\n    if not ctx:\n        system.perspective.print('p')\n    system.perspective.sendMessage('m', {}, 'session', ctx['sessionId'])\n",
+            ),
+            (
+                "onDone",
+                "throughHelper",
+                "def throughHelper(result, sid):\n    if sid:\n        notify('x', sid)\n    else:\n        system.perspective.print('h')\n",
+            ),
+            (
+                "onDone",
+                "unpacked",
+                "def unpacked(result, ctx):\n    if not ctx:\n        system.perspective.print('u')\n    system.perspective.navigate('/u', **ctx)\n",
+            ),
+            (
+                "onDone",
+                "looped",
+                "def looped(result, sids):\n    if not sids:\n        system.perspective.print('l')\n    for s in sids:\n        system.perspective.print('l', sessionId=s)\n",
+            ),
+            (
+                "onDone",
+                "comprehension",
+                "def comprehension(result, sids):\n    if not sids:\n        system.perspective.print('c')\n    [system.perspective.print('c', sessionId=s) for s in sids]\n",
+            ),
+            (
+                "onDone",
+                "optional",
+                "def optional(result, verbose=False):\n    if verbose:\n        system.perspective.print('v')\n",
+            ),
+            (
+                "onDone",
+                "rest",
+                "def rest(*results):\n    if results:\n        system.perspective.print('r')\n",
+            ),
+            (
+                "onDone",
+                "helped",
+                "def helped(result):\n    helper(result)\n",
+            ),
+            (
+                "onDone",
+                "viaLibrary",
+                "def viaLibrary(result, sid):\n    if sid:\n        shop.ui.notify.send('x', sid)\n    else:\n        system.perspective.print('o')\n",
+            ),
+            (
+                "onDone",
+                "deep",
+                "def deep(result, sid):\n    if sid:\n        a1(sid)\n    else:\n        system.perspective.print('z')\n",
+            ),
+            (
+                "onDone",
+                "recursive",
+                "def recursive(result, sid):\n    if sid:\n        r1(sid)\n    else:\n        system.perspective.print('q')\n",
+            ),
+            (
+                "work",
+                "passedThrough",
+                "def passedThrough(mode):\n    if mode:\n        system.perspective.print('w')\n",
+            ),
+        ];
+        let mut script = String::from(concat!(
+            "def notify(msg, sessionId=None):\n    system.perspective.print(msg, sessionId=sessionId)\n",
+            "def helper(result):\n    if result:\n        system.perspective.openPopup('i', 'V')\n",
+            "def a1(s):\n    a2(s)\ndef a2(s):\n    a3(s)\ndef a3(s):\n    a4(s)\n",
+            "def a4(s):\n    system.perspective.print('z', sessionId=s)\n",
+            "def r1(s):\n    r2(s)\ndef r2(s):\n    r1(s)\n",
+            "def click(self):\n",
+        ));
+        for (_, _, def) in callbacks {
+            for line in def.lines() {
+                script.push_str(&format!("    {line}\n"));
+            }
+        }
+        for (parameter, name, _) in callbacks {
+            script.push_str(&format!(
+                "    shop.ui.background.run(self, {parameter}={name})\n"
+            ));
+        }
+        script.push_str("    show(None)\n");
+        script.push_str(
+            "    shop.ui.background.run(self, lambda: 1, onDone=lambda r: r and system.perspective.closePopup('e'))\n",
+        );
+        let f = with_library(
+            with_library(
+                library("shop/ui/background", HELPER),
+                "shop/ui/notify",
+                "def send(msg, sessionId=None):\n    pass\n",
+            ),
+            "app/main",
+            &script,
+        );
+        // Without `result-callbacks`, a test of a parameter is the
+        // caller's choice, as everywhere.
+        assert!(flagged(&f.lint_with(&[(RULE, OPTION)])).is_empty());
+        // With it, the helper gives an `onDone`'s required parameters: a
+        // test of one decides nothing about the session, unless the
+        // callback passes its value on as `sessionId`. A parameter with a
+        // default may keep it; a function the callback calls gets what the
+        // callback chose; a callback the script also names (`both`,
+        // `show`) may be called with other values; `work` is not listed.
+        // The session is followed through a library function's parameter
+        // named `sessionId`, a chain of script functions, and recursion.
+        assert_eq!(
+            flagged(&f.lint_with(&[(RULE, RESULTS)])),
+            [
+                "system.perspective.closePopup('a')",
+                "system.perspective.closePopup('b')",
+                "system.perspective.closePopup('c')",
+                "system.perspective.closePopup('t')",
+                "system.perspective.closePopup('g')",
+                "system.perspective.closePopup('h')",
+                "system.perspective.closePopup('f')",
+                "system.perspective.closePopup('e')",
+            ]
+        );
+    }
+
+    #[test]
+    fn result_callbacks_at_module_level_of_a_library() {
+        // Another script may call a library module's function.
+        let f = with_library(
+            library("shop/ui/background", HELPER),
+            "app/main",
+            "def done(result):\n    if result:\n        system.perspective.closePopup('a')\ndef click(self):\n    shop.ui.background.run(self, onDone=done)\n",
+        );
+        assert!(flagged(&f.lint_with(&[(RULE, RESULTS)])).is_empty());
+    }
+
+    #[test]
+    fn invoked_functions_test_what_their_caller_chose() {
+        // `invokeAsynchronous` passes no arguments, or the `args` and
+        // `kwargs` its caller chose: like a called function's, a test of
+        // its parameters is the caller's choice.
+        let d = lint_module(
+            RULE,
+            "def update(owner, background):\n    if not background:\n        system.perspective.sendMessage('A', {})\ndef kw(flag):\n    flag and system.perspective.refresh()\ndef work(flag=False):\n    if flag:\n        system.perspective.navigate('/w')\ndef go(owner):\n    update(owner, False)\n    system.util.invokeAsynchronous(update, [owner, True])\n    system.util.invokeAsynchronous(kw, kwargs={'flag': False})\n    system.util.invokeAsynchronous(work)\n    system.util.invokeAsynchronous(lambda r=None: r and system.perspective.print('x'))\n",
+        );
+        assert!(flagged(&d).is_empty());
+    }
+
     #[test]
     fn helpers_reached_through_a_re_export() {
         // The option names the function where it is defined; scripts call
@@ -1018,6 +1607,14 @@ mod tests {
             (
                 r#"async-callbacks = { "shop.run" = [] }"#,
                 "`async-callbacks` of SCR207: `shop.run` lists no parameter names, so it never matches",
+            ),
+            (
+                "async-callbacks = { \"shop.run\" = [\"work\"] }\nresult-callbacks = { \"shop.run\" = [\"onDone\"] }",
+                "`result-callbacks` of SCR207: `onDone` of `shop.run` is not listed in `async-callbacks`, so it never matches",
+            ),
+            (
+                r#"result-callbacks = { "shop.run" = [] }"#,
+                "`result-callbacks` of SCR207: `shop.run` lists no parameter names, so it never matches",
             ),
         ] {
             let values = crate::rules::test_support::options_from_toml(bad);

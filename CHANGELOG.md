@@ -7,6 +7,19 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Added
+
+- `SCR207` option `result-callbacks` names the `async-callbacks`
+  parameters whose function the helper calls with its own results (an
+  `onDone(result)` callback, not a `work(*args)` that gets the caller's
+  arguments). In such a callback a call under a test of a required
+  parameter, such as `if result:`, or after an early `return` on one, is
+  reported: the helper gives that value, so the call fails whenever it
+  runs. A test of a parameter the callback passes on as `sessionId`, of
+  one with a default or of `*args`/`**kwargs`, a callback the script also
+  names elsewhere, and a module-level function of a library module are
+  left out. Without the option nothing changes.
+
 ### Changed
 
 - Windows downloads now ship without an Authenticode signature. GitHub
