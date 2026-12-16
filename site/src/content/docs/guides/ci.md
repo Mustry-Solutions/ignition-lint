@@ -50,7 +50,7 @@ jobs:
       contents: read
       security-events: write   # only for the SARIF upload
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install ignition-lint
         env:
           IGNITION_LINT_VERSION: v0.4.0
@@ -67,7 +67,7 @@ jobs:
       # Code scanning (optional): a SARIF report, uploaded even when the gate failed.
       - run: ignition-lint check --output-format sarif --output-file ignition-lint.sarif --exit-zero
         if: always()
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: ignition-lint.sarif
