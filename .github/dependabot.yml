@@ -3,9 +3,9 @@
 # a new release a week to be pulled or fixed before it is proposed.
 #
 # Not covered: Gradle and the gateway Docker images (editors/ignition), which
-# follow the supported Ignition releases rather than the newest; the site,
-# which pull request CI does not build; rust-toolchain.toml, which is pinned
-# on purpose; and the Python tools of the module's CI tests.
+# follow the supported Ignition releases rather than the newest; the docs site;
+# rust-toolchain.toml, which is pinned on purpose; and the Python tools of
+# the module's CI tests.
 version: 2
 updates:
   - package-ecosystem: github-actions

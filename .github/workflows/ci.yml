@@ -5,7 +5,7 @@ name: CI
 # add macOS and Windows. A pull request that changes the toolchain, the
 # lockfile, .gitattributes or this workflow runs on every platform too.
 # Changes to documentation only (docs/ except the generated docs/rules/,
-# site/, top-level Markdown and licence files) skip the build and the tests,
+# site/, top-level Markdown and licence files) skip the Rust build and tests,
 # as do changes to the Ignition module only (ignition-module.yml tests it).
 # Draft pull requests run only the leak check, until marked ready.
 
@@ -38,6 +38,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      docs: ${{ steps.classify.outputs.docs }}
       code: ${{ steps.classify.outputs.code }}
       python: ${{ steps.classify.outputs.python }}
       os: ${{ steps.classify.outputs.os }}
@@ -60,7 +61,7 @@ jobs:
           known=true
           case "$EVENT" in
             pull_request)
-              gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' > "$files" || known=false
+              gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > "$files" || known=false
               ;;
             push)
               if [[ "$BEFORE" =~ ^0+$ ]] ||
@@ -71,17 +72,22 @@ jobs:
               ;;
             *) known=false ;;
           esac
-          code=false; platforms=false; python=false
+          docs=false; code=false; platforms=false; python=false
           if [[ "$known" == true ]]; then
             while IFS= read -r file; do
               case "$file" in
                 docs/rules/*) code=true ;;
-                docs/* | site/* | .github/workflows/docs.yml) ;;
+                docs/* | site/* | .github/workflows/docs.yml | .github/workflows/docs-build.yml) ;;
                 editors/ignition/* | .github/workflows/ignition-module.yml) ;;
                 LICENSE-* | NOTICE) ;;
                 */*) code=true ;;
                 *.md) ;;
                 *) code=true ;;
+              esac
+              # Keep in sync with the push paths in docs.yml.
+              case "$file" in
+                site/* | docs/* | README.md | CHANGELOG.md | CONTRIBUTING.md | .github/workflows/docs.yml | .github/workflows/docs-build.yml)
+                  docs=true ;;
               esac
               case "$file" in
                 .github/workflows/ci.yml | .gitattributes | Cargo.toml | Cargo.lock | rust-toolchain.toml)
@@ -92,7 +98,7 @@ jobs:
             echo "Changed files:"; cat "$files"
           else
             echo "Changed files unknown: running everything."
-            code=true
+            docs=true; code=true
           fi
           if [[ "$EVENT" != pull_request ]]; then
             platforms="$code"; python="$code"
@@ -105,11 +111,17 @@ jobs:
             stress_os='["ubuntu-latest"]'
           fi
           {
+            echo "docs=$docs"
             echo "code=$code"
             echo "python=$python"
             echo "os=$os"
             echo "stress-os=$stress_os"
           } | tee -a "$GITHUB_OUTPUT"
+
+  docs:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docs == 'true'
+    uses: ./.github/workflows/docs-build.yml
 
   fmt:
     name: rustfmt
@@ -361,7 +373,7 @@ jobs:
   ci-ok:
     name: CI passed
     if: always()
-    needs: [changes, fmt, clippy, test, stress, msrv, no-leak, archive-readme, vscode, python-package, gateway-tables]
+    needs: [changes, docs, fmt, clippy, test, stress, msrv, no-leak, archive-readme, vscode, python-package, gateway-tables]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
