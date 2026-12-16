@@ -7,25 +7,41 @@ use ignition_lint_linter::{Diagnostic, Severity, SourceFile};
 use ignition_lint_text::{LineIndex, TextRange, TextSize, Utf16Position};
 use lsp_types::{
     CodeDescription, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag, Location,
-    NumberOrString, Position, Range, Url,
+    NumberOrString, Position, Range, Uri,
 };
+use url::Url;
 
 use crate::options::ServerOptions;
 
 pub const SOURCE: &str = "ignition-lint";
 
 /// The file path of a `file:` URI.
-pub fn path_of(uri: &Url) -> Option<PathBuf> {
-    if uri.scheme() != "file" {
+// lsp-types' `Uri` has no path conversions; `url` does them per platform
+// (drive letters, UNC shares, percent-encoding).
+pub fn path_of(uri: &Uri) -> Option<PathBuf> {
+    let url = Url::parse(uri.as_str()).ok()?;
+    if url.scheme() != "file" {
         return None;
     }
-    uri.to_file_path()
+    url.to_file_path()
         .ok()
         .map(|p| ignition_lint_linter::discovery::absolute(&p))
 }
 
-pub fn uri_of(path: &Path) -> Option<Url> {
-    Url::from_file_path(path).ok()
+pub fn uri_of(path: &Path) -> Option<Uri> {
+    let url = Url::from_file_path(path).ok()?;
+    // `url` leaves these unescaped, but RFC 3986 and so `Uri` reject them.
+    let mut uri = String::with_capacity(url.as_str().len());
+    for c in url.as_str().chars() {
+        match c {
+            '[' => uri.push_str("%5B"),
+            ']' => uri.push_str("%5D"),
+            '^' => uri.push_str("%5E"),
+            '|' => uri.push_str("%7C"),
+            _ => uri.push(c),
+        }
+    }
+    uri.parse().ok()
 }
 
 /// The largest char boundary at or before `offset`, within the text.
@@ -162,7 +178,9 @@ pub fn diagnostic(
         range: source_range(&d.file, d.range, mark_in_editor(d.file.path())),
         severity: Some(severity(d.severity)),
         code: Some(NumberOrString::String(d.rule.code().to_owned())),
-        code_description: Url::parse(&options.rule_docs_url(d.rule.code(), d.rule.name()))
+        code_description: options
+            .rule_docs_url(d.rule.code(), d.rule.name())
+            .parse::<Uri>()
             .ok()
             .map(|href| CodeDescription { href }),
         source: Some(SOURCE.to_owned()),

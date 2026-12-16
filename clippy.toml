@@ -1,0 +1,3 @@
+# `lsp_types::Uri` hashes and compares by its string; the interior
+# mutability clippy sees is a parse cache that never changes it.
+ignore-interior-mutability = ["lsp_types::Uri"]

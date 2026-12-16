@@ -25,7 +25,7 @@ use lsp_types::{
     FileSystemWatcher, GlobPattern, HoverProviderCapability, InitializeParams, InitializeResult,
     LogMessageParams, MessageType, PublishDiagnosticsParams, Registration, RegistrationParams,
     SaveOptions, ServerCapabilities, ServerInfo, ShowMessageParams, TextDocumentSyncCapability,
-    TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions, Url,
+    TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions, Uri,
     WorkspaceFoldersServerCapabilities, WorkspaceServerCapabilities,
 };
 use rustc_hash::FxHashMap;
@@ -71,11 +71,11 @@ pub(crate) struct Server {
     receiver: Receiver<Message>,
     pub options: ServerOptions,
     pub folders: Vec<Folder>,
-    pub documents: FxHashMap<Url, Document>,
+    pub documents: FxHashMap<Uri, Document>,
     /// Open documents ignition-lint does not lint (configuration files, a
     /// whitelist): their path and editor text. A fix is not computed while
     /// one the check reads differs from the disk (review round 32).
-    pub other_documents: FxHashMap<Url, (PathBuf, String)>,
+    pub other_documents: FxHashMap<Uri, (PathBuf, String)>,
     pub results: FxHashMap<PathBuf, Published>,
     deadline: Option<Instant>,
     pub resolve_support: bool,
@@ -394,7 +394,7 @@ impl Server {
         }
     }
 
-    fn did_save(&mut self, uri: &Url) {
+    fn did_save(&mut self, uri: &Uri) {
         let Some(path) = self.documents.get(uri).map(|d| d.path.clone()) else {
             return;
         };
@@ -409,7 +409,7 @@ impl Server {
         self.schedule(Duration::ZERO);
     }
 
-    fn did_close(&mut self, uri: &Url) {
+    fn did_close(&mut self, uri: &Uri) {
         self.other_documents.remove(uri);
         let Some(doc) = self.documents.remove(uri) else {
             return;
@@ -633,7 +633,7 @@ impl Server {
     /// published with the rest of the folder.
     fn reapply_documents(&mut self, i: usize) {
         self.reconcile(i);
-        let owned: Vec<Url> = self
+        let owned: Vec<Uri> = self
             .documents
             .iter()
             .filter(|(_, d)| self.owner_of(&d.path) == Some(i))
@@ -797,7 +797,7 @@ impl Server {
     /// arrives (review round 30, Opus minor 1: the rest is checked once
     /// the messages are handled, or the next change's run comes first).
     pub fn flush(&mut self) {
-        let dirty: Vec<Url> = self
+        let dirty: Vec<Uri> = self
             .documents
             .iter()
             .filter(|(_, d)| d.dirty)
@@ -853,7 +853,7 @@ impl Server {
 
     /// Analyses `uri` now if it changed since its last analysis, or if
     /// its findings may have changed and it waits to be checked again.
-    pub fn flush_document(&mut self, uri: &Url) {
+    pub fn flush_document(&mut self, uri: &Uri) {
         if self.documents.get(uri).is_some_and(|d| d.dirty) {
             self.flush();
         }

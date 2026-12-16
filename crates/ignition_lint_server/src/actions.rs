@@ -11,7 +11,7 @@ use lsp_types::{
     ApplyWorkspaceEditParams, CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionParams,
     DocumentChanges, ExecuteCommandParams, Hover, HoverContents, HoverParams, MarkupContent,
     MarkupKind, OneOf, OptionalVersionedTextDocumentIdentifier, Range, TextDocumentEdit, TextEdit,
-    Url, WorkspaceEdit,
+    Uri, WorkspaceEdit,
 };
 use serde_json::{Value, json};
 
@@ -205,7 +205,7 @@ impl Server {
         let data = action.data.clone().unwrap_or(Value::Null);
         let Some(uri) = data
             .get("uri")
-            .and_then(|u| serde_json::from_value::<Url>(u.clone()).ok())
+            .and_then(|u| serde_json::from_value::<Uri>(u.clone()).ok())
         else {
             return action;
         };
@@ -237,7 +237,7 @@ impl Server {
     /// the editor has now (fix ranges are byte offsets into that text), or
     /// from it with the byte order mark the editor hides
     /// ([`crate::fresh::as_saved`]).
-    fn is_current(&self, uri: &Url, diagnostics: &[Diagnostic]) -> bool {
+    fn is_current(&self, uri: &Uri, diagnostics: &[Diagnostic]) -> bool {
         match (self.documents.get(uri), diagnostics.first()) {
             (Some(doc), Some(d)) => {
                 let text = d.file.text();
@@ -263,7 +263,7 @@ impl Server {
     /// The edit of "fix all" for a document, from a fresh `--fix`
     /// ([`crate::fresh`]): one replacement of the part that changes; or why
     /// there is none.
-    pub fn fix_all_edit(&mut self, uri: &Url) -> Result<WorkspaceEdit, &'static str> {
+    pub fn fix_all_edit(&mut self, uri: &Uri) -> Result<WorkspaceEdit, &'static str> {
         let path = path_of(uri).ok_or(NO_FIX_STALE)?;
         self.sync_documents();
         self.flush_document(uri);
@@ -278,7 +278,7 @@ impl Server {
     /// ([`crate::fresh`]) (`codeAction/resolve`); or why there is none.
     fn quick_fix_edit(
         &mut self,
-        uri: &Url,
+        uri: &Uri,
         path: &Path,
         key: &FindingKey,
     ) -> Result<WorkspaceEdit, &'static str> {
@@ -294,7 +294,7 @@ impl Server {
     /// edits (review round 34, Opus nit 3).
     fn document_edit(
         &self,
-        uri: &Url,
+        uri: &Uri,
         fixed: Option<(ignition_lint_linter::SourceFile, String)>,
     ) -> Result<WorkspaceEdit, &'static str> {
         let (original, fixed) = fixed.ok_or(NO_FIX_STALE)?;
@@ -315,7 +315,7 @@ impl Server {
     /// the document they were computed for, `None` for a file that is not
     /// open): `documentChanges` when the client supports them, `changes`
     /// otherwise.
-    fn edit_of(&self, edits: Vec<(Url, Option<i32>, Vec<TextEdit>)>) -> WorkspaceEdit {
+    fn edit_of(&self, edits: Vec<(Uri, Option<i32>, Vec<TextEdit>)>) -> WorkspaceEdit {
         if self.document_changes {
             let changes = edits
                 .into_iter()
@@ -329,7 +329,7 @@ impl Server {
                 ..WorkspaceEdit::default()
             }
         } else {
-            let mut changes: HashMap<Url, Vec<TextEdit>> = HashMap::new();
+            let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::new();
             for (uri, _, edits) in edits {
                 changes.entry(uri).or_default().extend(edits);
             }
@@ -366,7 +366,7 @@ impl Server {
     /// file (for an open document, the version that has that text; none
     /// when the document has another text).
     fn workspace_edit(&self, folder: usize, edits: &[FileEdit]) -> Option<WorkspaceEdit> {
-        let mut out: Vec<(Url, Option<i32>, Vec<TextEdit>)> = Vec::new();
+        let mut out: Vec<(Uri, Option<i32>, Vec<TextEdit>)> = Vec::new();
         for e in edits {
             let source = self.folders[folder].live.source(&e.path)?;
             if e.edit.range.end().to_usize() > source.text().len() {
@@ -453,7 +453,7 @@ impl Server {
                     .cloned()
                     .unwrap_or(argument)
                     .as_str()
-                    .and_then(|s| Url::parse(s).ok());
+                    .and_then(|s| s.parse::<Uri>().ok());
                 let Some(uri) = uri else {
                     return Value::Null;
                 };

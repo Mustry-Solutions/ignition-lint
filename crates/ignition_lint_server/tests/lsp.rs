@@ -13,7 +13,7 @@ use lsp_types::{
     CodeAction, CodeActionContext, CodeActionKind, CodeActionOrCommand, CodeActionParams,
     DiagnosticSeverity, DiagnosticTag, ExecuteCommandParams, FileChangeType, FileEvent,
     HoverContents, HoverParams, Position, Range, TextDocumentContentChangeEvent,
-    TextDocumentIdentifier, TextDocumentPositionParams, Url,
+    TextDocumentIdentifier, TextDocumentPositionParams, Uri,
 };
 use serde_json::json;
 
@@ -23,7 +23,7 @@ fn root(dir: &tempfile::TempDir) -> std::path::PathBuf {
 
 fn code_actions(
     client: &mut Client,
-    uri: &Url,
+    uri: &Uri,
     range: Range,
     only: Option<Vec<CodeActionKind>>,
 ) -> Vec<CodeAction> {
@@ -458,7 +458,7 @@ fn configuration_reload_and_watched_files() {
     );
     client.notify(
         DidChangeWatchedFiles::METHOD,
-        json!({"changes": [FileEvent { uri: Url::from_file_path(&config).unwrap(), typ: FileChangeType::CREATED }]}),
+        json!({"changes": [FileEvent { uri: file_uri(&config), typ: FileChangeType::CREATED }]}),
     );
     let after = client.diagnostics(&uri, Some(1));
     assert!(!codes(&after).contains(&"REF001".to_owned()), "{after:#?}");
@@ -467,7 +467,7 @@ fn configuration_reload_and_watched_files() {
     std::fs::remove_file(&config).unwrap();
     client.notify(
         DidChangeWatchedFiles::METHOD,
-        json!({"changes": [FileEvent { uri: Url::from_file_path(&config).unwrap(), typ: FileChangeType::DELETED }]}),
+        json!({"changes": [FileEvent { uri: file_uri(&config), typ: FileChangeType::DELETED }]}),
     );
     client.diagnostics(&uri, Some(1));
     client.replace_all(&uri, 2, CALLER);
@@ -475,7 +475,7 @@ fn configuration_reload_and_watched_files() {
     std::fs::write(&popup, popup_view("rate")).unwrap();
     client.notify(
         DidChangeWatchedFiles::METHOD,
-        json!({"changes": [FileEvent { uri: Url::from_file_path(&popup).unwrap(), typ: FileChangeType::CHANGED }]}),
+        json!({"changes": [FileEvent { uri: file_uri(&popup), typ: FileChangeType::CHANGED }]}),
     );
     let after = client.diagnostics(&uri, Some(2));
     assert!(codes(&after).contains(&"REF007".to_owned()), "{after:#?}");
@@ -509,7 +509,7 @@ fn workspace_scope_publishes_unopened_files() {
     let (_, caller) = demo_project(&root);
     std::fs::write(&caller, CALLER.replace("\"Popup\"", "\"Missing\"")).unwrap();
     let mut client = Client::start(Some(&root), json!({"scope": "workspace"}));
-    let uri = Url::from_file_path(&caller).unwrap();
+    let uri = file_uri(&caller);
     let published = client.diagnostics(&uri, None);
     assert!(codes(&published).contains(&"REF001".to_owned()));
     assert_eq!(published.version, None);
@@ -521,6 +521,19 @@ fn workspace_scope_publishes_unopened_files() {
     );
     let cleared = client.diagnostics(&uri, None);
     assert!(cleared.diagnostics.is_empty());
+    client.shutdown();
+}
+
+#[test]
+fn workspace_scope_publishes_files_with_brackets_in_the_path() {
+    // `url` leaves `[`, `]` and `^` unescaped, which a strict URI rejects.
+    let dir = tempfile::tempdir().unwrap();
+    let root = root(&dir).join("Site [A]^");
+    let (_, caller) = demo_project(&root);
+    std::fs::write(&caller, CALLER.replace("\"Popup\"", "\"Missing\"")).unwrap();
+    let mut client = Client::start(Some(&root), json!({"scope": "workspace"}));
+    let published = client.diagnostics(&file_uri(&caller), None);
+    assert!(codes(&published).contains(&"REF001".to_owned()));
     client.shutdown();
 }
 
@@ -605,7 +618,7 @@ fn survives_malformed_input() {
     // Requests on unknown documents and bad parameters are answered.
     let actions = code_actions(
         &mut client,
-        &Url::parse("file:///nowhere/view.json").unwrap(),
+        &"file:///nowhere/view.json".parse::<Uri>().unwrap(),
         full_range(),
         None,
     );
@@ -749,7 +762,7 @@ fn quick_fix_for_import_read_through_an_earlier_function_is_unsafe() {
         .and_then(|d| d.related_information.clone())
         .unwrap_or_default();
     assert!(
-        related.iter().any(|r| r.location.uri.path().ends_with("m/code.py")
+        related.iter().any(|r| r.location.uri.path().as_str().ends_with("m/code.py")
             && r.location.range.start == Position::new(1, 11)
             && r.message
                 == "the fix is unsafe because the script uses code that is not vetted: `re.sre_parse`"),
@@ -1994,7 +2007,7 @@ const LIBRARY: &str = "projects/demo/ignition/script-python";
 
 /// The diagnostics last published for `uri` since the last call, after
 /// everything the server did before answering a request sent now.
-fn settled(client: &mut Client, uri: &Url) -> Option<lsp_types::PublishDiagnosticsParams> {
+fn settled(client: &mut Client, uri: &Uri) -> Option<lsp_types::PublishDiagnosticsParams> {
     client.request_raw(
         "workspace/executeCommand",
         json!({"command": "ignitionLint.ruleDocs", "arguments": ["VIEW001"]}),
@@ -2059,7 +2072,7 @@ fn an_edit_in_the_middle_of_a_chain_updates_the_module_at_its_end() {
             std::fs::write(&m1, edited).unwrap();
             client.notify(
                 DidChangeWatchedFiles::METHOD,
-                json!({"changes": [{"uri": Url::from_file_path(&m1).unwrap(), "type": 2}]}),
+                json!({"changes": [{"uri": file_uri(&m1), "type": 2}]}),
             );
         } else {
             let m1_uri = client.open(&m1, m1_text);
@@ -2243,7 +2256,7 @@ const M1_USES_JSON: &str = "def g():\n    return lib.util.json.dumps(1)\n";
 
 /// The titles of the code actions of `uri` (line 0) whose edit removes
 /// `import json` from `text`: quick fixes, and "fix all" resolved.
-fn json_removals(client: &mut Client, uri: &Url, text: &str) -> Vec<String> {
+fn json_removals(client: &mut Client, uri: &Uri, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for action in code_actions(
         client,
@@ -2509,7 +2522,7 @@ fn a_folder_added_later_gets_the_editor_text() {
     client.replace_all(&m1_uri, 2, M1_USES_JSON);
     client.notify(
         lsp_types::notification::DidChangeWorkspaceFolders::METHOD,
-        json!({"event": {"added": [{"uri": Url::from_file_path(&child).unwrap(), "name": "child"}], "removed": []}}),
+        json!({"event": {"added": [{"uri": file_uri(&child), "name": "child"}], "removed": []}}),
     );
     let util_uri = client.open(&util, UTIL);
     assert_eq!(
@@ -2520,7 +2533,7 @@ fn a_folder_added_later_gets_the_editor_text() {
     // its editor text still counts.
     client.notify(
         lsp_types::notification::DidChangeWorkspaceFolders::METHOD,
-        json!({"event": {"added": [], "removed": [{"uri": Url::from_file_path(&base).unwrap(), "name": "base"}]}}),
+        json!({"event": {"added": [], "removed": [{"uri": file_uri(&base), "name": "base"}]}}),
     );
     assert_eq!(
         json_removals(&mut client, &util_uri, UTIL),
@@ -2551,7 +2564,7 @@ fn watches_workspace_directories_outside_the_folder() {
             .relative_pattern_support = Some(relative);
         let mut client = Client::start_with(Some(&child), json!({}), capabilities);
         // The walk starts at the workspace root, which holds `base`.
-        let base = Url::from_file_path(&root).unwrap();
+        let base = file_uri(&root);
         let registration = client.wait_for(|m| match m {
             Message::Request(r)
                 if r.method == RegisterCapability::METHOD
@@ -2577,7 +2590,7 @@ fn watches_workspace_directories_outside_the_folder() {
 /// the line `import` from `text` and that are not marked unsafe: quick
 /// fixes (resolved when deferred), "fix all" resolved, and the fix-all
 /// command.
-fn safe_removals(client: &mut Client, uri: &Url, text: &str, import: &str) -> Vec<String> {
+fn safe_removals(client: &mut Client, uri: &Uri, text: &str, import: &str) -> Vec<String> {
     let mut found = Vec::new();
     for action in code_actions(
         client,
@@ -2653,7 +2666,7 @@ fn both_clients() -> [lsp_types::ClientCapabilities; 2] {
 fn notify_changed(client: &Client, path: &std::path::Path) {
     client.notify(
         DidChangeWatchedFiles::METHOD,
-        json!({"changes": [{"uri": Url::from_file_path(path).unwrap(), "type": 2}]}),
+        json!({"changes": [{"uri": file_uri(path), "type": 2}]}),
     );
 }
 
@@ -3051,7 +3064,7 @@ fn shows_disabled(capabilities: &lsp_types::ClientCapabilities) -> bool {
 }
 
 /// The reasons of the disabled code actions for the first line of `uri`.
-fn disabled_reasons(client: &mut Client, uri: &Url) -> Vec<String> {
+fn disabled_reasons(client: &mut Client, uri: &Uri) -> Vec<String> {
     code_actions(
         client,
         uri,
@@ -3458,7 +3471,7 @@ fn pylint_findings_do_not_count_as_drift() {
 
 /// The edits of the `VIEW015` code actions of `uri` (all of them, safe or
 /// not), resolved when deferred, as the texts they make of `text`.
-fn view015_edits(client: &mut Client, uri: &Url, text: &str) -> Vec<String> {
+fn view015_edits(client: &mut Client, uri: &Uri, text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for action in code_actions(client, uri, full_range(), None) {
         if !action.title.starts_with("VIEW015") || action.title.contains("suppress") {
@@ -3881,7 +3894,7 @@ fn versioned_client() -> lsp_types::ClientCapabilities {
 /// (`documentChanges`), or `None` as the version (`changes`).
 fn versioned_edits(
     edit: &lsp_types::WorkspaceEdit,
-    uri: &Url,
+    uri: &Uri,
 ) -> (Option<Option<i32>>, Vec<lsp_types::TextEdit>) {
     match &edit.document_changes {
         Some(lsp_types::DocumentChanges::Edits(changes)) => {
@@ -3949,7 +3962,7 @@ fn edits_carry_the_document_version_when_the_client_takes_it() {
             json!({"textDocument": {"uri": uri}}),
         );
         for (target, version) in [(&paths[0], Some(7)), (&paths[1], None)] {
-            let target_uri = Url::from_file_path(target).unwrap();
+            let target_uri = file_uri(target);
             client.inbox.clear();
             let applied = client.request_raw(
                 "workspace/executeCommand",
