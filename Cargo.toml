@@ -30,7 +30,7 @@ rayon = "1.11"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145", features = ["preserve_order"] }
 regex = "1.11"
-similar = "2.7"
+similar = "3.2"
 toml = { version = "1", features = ["preserve_order"] }
 
 # dev
