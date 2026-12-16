@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The module version comes from `git describe --tags`.
           fetch-depth: 0
@@ -83,7 +83,7 @@ jobs:
         if: matrix.target == '8.3'
         working-directory: .
         run: .github/scripts/check-modl-signature.test.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ignition-module-test-reports-${{ matrix.target }}
@@ -117,7 +117,7 @@ jobs:
       GATEWAY_URL: http://localhost:8088
       COMPOSE: docker compose -f docker/docker-compose.yaml -f docker/docker-compose.ci-83.yaml
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # Gradle runs on 17 (the last listed); the 2027 target compiles with the 25 toolchain.
@@ -168,7 +168,7 @@ jobs:
           chmod -R 0777 docker/projects-runtime
       - name: Start the gateway
         run: $COMPOSE up -d --wait
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -193,7 +193,7 @@ jobs:
           mkdir -p ci-artifacts
           $COMPOSE logs --no-color --timestamps > ci-artifacts/docker-compose.log || true
           $COMPOSE ps -a > ci-artifacts/docker-compose.status || true
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ignition-module-integration-logs-${{ matrix.image }}

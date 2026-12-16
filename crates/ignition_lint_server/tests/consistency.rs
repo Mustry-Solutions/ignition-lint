@@ -27,7 +27,7 @@ use lsp_types::notification::{DidChangeWatchedFiles, Notification as _, PublishD
 use lsp_types::request::CodeActionRequest;
 use lsp_types::{
     CodeActionContext, CodeActionKind, CodeActionOrCommand, CodeActionParams, Position, Range,
-    TextDocumentIdentifier, Url,
+    TextDocumentIdentifier, Uri,
 };
 use serde_json::json;
 
@@ -260,7 +260,7 @@ fn finding(d: &lsp_types::Diagnostic) -> Finding {
 
 /// Moves every publication in the client's inbox into `latest`, after
 /// everything the server did before answering a request sent now.
-fn settle(client: &mut Client, latest: &mut BTreeMap<Url, BTreeSet<Finding>>) {
+fn settle(client: &mut Client, latest: &mut BTreeMap<Uri, BTreeSet<Finding>>) {
     client.request_raw(
         "workspace/executeCommand",
         json!({"command": "ignitionLint.ruleDocs", "arguments": ["VIEW001"]}),
@@ -277,7 +277,7 @@ fn settle(client: &mut Client, latest: &mut BTreeMap<Url, BTreeSet<Finding>>) {
 }
 
 /// The starts of the findings whose quick fix is offered as preferred.
-fn preferred_fixes(client: &mut Client, uri: &Url) -> BTreeSet<FixAt> {
+fn preferred_fixes(client: &mut Client, uri: &Uri) -> BTreeSet<FixAt> {
     let actions = client
         .request::<CodeActionRequest>(CodeActionParams {
             text_document: TextDocumentIdentifier { uri: uri.clone() },
@@ -334,8 +334,8 @@ fn published_findings_and_fixes_match_a_fresh_check_after_any_edits() {
             .collect();
         write_workspace(&root, &slots, &texts);
         let mut client = Client::start(Some(&root), json!({"debounceMs": 0}));
-        let mut uris: BTreeMap<usize, (Url, i32)> = BTreeMap::new();
-        let mut latest: BTreeMap<Url, BTreeSet<Finding>> = BTreeMap::new();
+        let mut uris: BTreeMap<usize, (Uri, i32)> = BTreeMap::new();
+        let mut latest: BTreeMap<Uri, BTreeSet<Finding>> = BTreeMap::new();
         for (i, slot) in slots.iter().enumerate() {
             if slot.open {
                 let path: PathBuf = root.join(&slot.rel);
@@ -367,7 +367,7 @@ fn published_findings_and_fixes_match_a_fresh_check_after_any_edits() {
                         std::fs::write(&path, &texts[i]).unwrap();
                         client.notify(
                             DidChangeWatchedFiles::METHOD,
-                            json!({"changes": [{"uri": Url::from_file_path(&path).unwrap(), "type": 2}]}),
+                            json!({"changes": [{"uri": file_uri(&path), "type": 2}]}),
                         );
                     }
                 }
@@ -387,7 +387,7 @@ fn published_findings_and_fixes_match_a_fresh_check_after_any_edits() {
                 // unsaved changes (review round 33, B1).
                 let open: Vec<(PathBuf, String)> = uris
                     .iter()
-                    .map(|(k, (u, _))| (u.to_file_path().unwrap(), texts[*k].clone()))
+                    .map(|(k, (u, _))| (file_path(u), texts[*k].clone()))
                     .collect();
                 let safe = if others_modified(&open, &root.join(rel)) {
                     BTreeSet::new()
@@ -454,7 +454,7 @@ fn fresh_fixes(slots: &[Slot], texts: &[String]) -> BTreeMap<String, String> {
 
 /// The text "fix all" of `uri` makes of `text`, if offered (resolved when
 /// the server defers the edit).
-fn fix_all_result(client: &mut Client, uri: &Url, text: &str) -> Option<String> {
+fn fix_all_result(client: &mut Client, uri: &Uri, text: &str) -> Option<String> {
     let actions = client
         .request::<CodeActionRequest>(CodeActionParams {
             text_document: TextDocumentIdentifier { uri: uri.clone() },
@@ -514,10 +514,10 @@ fn fixes_offered_between_edits_match_a_fresh_check() {
             .map(|s| s.variants[rng.next(s.variants.len())].clone())
             .collect();
         write_workspace(&root, &slots, &disk);
-        let mut editor: Vec<Option<(Url, i32, String)>> = vec![None; slots.len()];
+        let mut editor: Vec<Option<(Uri, i32, String)>> = vec![None; slots.len()];
         let mut client = Client::start(Some(&root), init.clone());
         // Versions whose diagnostics the settled mode waits for.
-        let mut awaiting: Vec<(Url, i32)> = Vec::new();
+        let mut awaiting: Vec<(Uri, i32)> = Vec::new();
         for step in 0..24 {
             let i = rng.next(slots.len());
             let slot = &slots[i];
@@ -566,7 +566,7 @@ fn fixes_offered_between_edits_match_a_fresh_check() {
                     disk[i] = variant;
                     client.notify(
                         DidChangeWatchedFiles::METHOD,
-                        json!({"changes": [{"uri": Url::from_file_path(&path).unwrap(), "type": 2}]}),
+                        json!({"changes": [{"uri": file_uri(&path), "type": 2}]}),
                     );
                 }
             }
@@ -615,7 +615,7 @@ fn fixes_offered_between_edits_match_a_fresh_check() {
                 let documents: Vec<(PathBuf, String)> = editor
                     .iter()
                     .flatten()
-                    .map(|(u, _, t)| (u.to_file_path().unwrap(), t.clone()))
+                    .map(|(u, _, t)| (file_path(u), t.clone()))
                     .collect();
                 for k in &open {
                     let (uri, _, _) = editor[*k].clone().unwrap();
@@ -867,10 +867,10 @@ fn fixes_match_a_fresh_check_in_every_folder_layout() {
             let mut client =
                 Client::start_folders(&folder_refs, init.clone(), client_capabilities());
             let mut added = later.is_empty();
-            let mut editor: Vec<Option<(Url, i32, String)>> = vec![None; slots.len()];
+            let mut editor: Vec<Option<(Uri, i32, String)>> = vec![None; slots.len()];
             for step in 0..20 {
                 if !added && step == 4 {
-                    let uri = Url::from_file_path(root.join(later[0])).unwrap();
+                    let uri = file_uri(root.join(later[0]));
                     client.notify(
                         lsp_types::notification::DidChangeWorkspaceFolders::METHOD,
                         json!({"event": {"added": [{"uri": uri, "name": "later"}], "removed": []}}),
@@ -917,7 +917,7 @@ fn fixes_match_a_fresh_check_in_every_folder_layout() {
                         if n % 2 == 0 {
                             client.notify(
                                 DidChangeWatchedFiles::METHOD,
-                                json!({"changes": [{"uri": Url::from_file_path(&path).unwrap(), "type": 2}]}),
+                                json!({"changes": [{"uri": file_uri(&path), "type": 2}]}),
                             );
                         } else {
                             unnotified += 1;
@@ -1245,7 +1245,7 @@ fn adhoc_root(path: &Path) -> PathBuf {
 struct Doc {
     path: PathBuf,
     item: usize,
-    editor: Option<(Url, i32, String)>,
+    editor: Option<(Uri, i32, String)>,
 }
 
 /// Review rounds 32 and 33: the fixes the server applies are those of
@@ -1369,7 +1369,7 @@ fn applied_safe_fixes_equal_a_fresh_cli_run() {
             if rng.next(2) == 0 {
                 client.notify(
                     DidChangeWatchedFiles::METHOD,
-                    json!({"changes": [{"uri": Url::from_file_path(path).unwrap(), "type": typ}]}),
+                    json!({"changes": [{"uri": file_uri(path), "type": typ}]}),
                 );
             }
         };
@@ -1520,7 +1520,7 @@ fn applied_safe_fixes_equal_a_fresh_cli_run() {
                 }
                 // A workspace folder on the library, added or removed.
                 12 => {
-                    let uri = Url::from_file_path(&nested).unwrap();
+                    let uri = file_uri(&nested);
                     let folder = json!([{"uri": uri, "name": "lib"}]);
                     let event = if nested_open {
                         json!({"added": [], "removed": folder})
@@ -1629,7 +1629,7 @@ fn applied_safe_fixes_equal_a_fresh_cli_run() {
                 }
             }
             let (uri, version, text) = docs[k].editor.clone().unwrap();
-            let doc_path = Url::to_file_path(&uri).unwrap();
+            let doc_path = file_path(&uri);
             let folder = if !doc_path.starts_with(&ws) {
                 outside_targets += 1;
                 adhoc_root(&doc_path)
@@ -1653,7 +1653,7 @@ fn applied_safe_fixes_equal_a_fresh_cli_run() {
                 let Some((u, _, t)) = &doc.editor else {
                     continue;
                 };
-                let p = Url::to_file_path(u).unwrap();
+                let p = file_path(u);
                 if p == doc_path || target.is_some() && identity(&p) == target {
                     texts.push(t);
                 } else if std::fs::read(&p).ok().as_deref() != Some(t.as_bytes()) {

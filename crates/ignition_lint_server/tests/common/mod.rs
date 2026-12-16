@@ -14,10 +14,29 @@ use lsp_types::notification::{
 use lsp_types::request::{Initialize, Request as _, Shutdown};
 use lsp_types::{
     ClientCapabilities, DidChangeTextDocumentParams, DidOpenTextDocumentParams, InitializeParams,
-    PublishDiagnosticsParams, TextDocumentContentChangeEvent, TextDocumentItem, Url,
+    PublishDiagnosticsParams, TextDocumentContentChangeEvent, TextDocumentItem, Uri,
     VersionedTextDocumentIdentifier, WorkspaceFolder,
 };
 use serde_json::{Value, json};
+use url::Url;
+
+/// The `file:` URI of a path, escaped like VS Code escapes it.
+pub fn file_uri(path: impl AsRef<Path>) -> Uri {
+    let url = Url::from_file_path(path.as_ref()).unwrap();
+    let mut uri = String::new();
+    for c in url.as_str().chars() {
+        match c {
+            '[' | ']' | '^' | '|' => uri.push_str(&format!("%{:02X}", c as u32)),
+            _ => uri.push(c),
+        }
+    }
+    uri.parse().unwrap()
+}
+
+/// The path of a `file:` URI.
+pub fn file_path(uri: &Uri) -> PathBuf {
+    Url::parse(uri.as_str()).unwrap().to_file_path().unwrap()
+}
 
 pub const TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -62,7 +81,7 @@ impl Client {
                     .iter()
                     .enumerate()
                     .map(|(i, r)| WorkspaceFolder {
-                        uri: Url::from_file_path(r).unwrap(),
+                        uri: file_uri(r),
                         name: format!("test{i}"),
                     })
                     .collect()
@@ -101,13 +120,10 @@ impl Client {
             match message {
                 Message::Response(Response {
                     id: rid,
-                    result,
-                    error,
+                    response_result,
                 }) if rid == id => {
-                    if let Some(error) = error {
-                        panic!("{method} failed: {error:?}");
-                    }
-                    return result.unwrap_or(Value::Null);
+                    return response_result
+                        .unwrap_or_else(|error| panic!("{method} failed: {error:?}"));
                 }
                 other => self.inbox.push(other),
             }
@@ -140,7 +156,7 @@ impl Client {
     }
 
     /// The next diagnostics published for `uri` (with `version`, when given).
-    pub fn diagnostics(&mut self, uri: &Url, version: Option<i32>) -> PublishDiagnosticsParams {
+    pub fn diagnostics(&mut self, uri: &Uri, version: Option<i32>) -> PublishDiagnosticsParams {
         self.wait_for(|m| match m {
             Message::Notification(n) if n.method == PublishDiagnostics::METHOD => {
                 let p: PublishDiagnosticsParams = serde_json::from_value(n.params.clone()).ok()?;
@@ -156,8 +172,8 @@ impl Client {
         while self.conn.receiver.try_recv().is_ok() {}
     }
 
-    pub fn open(&mut self, path: &Path, text: &str) -> Url {
-        let uri = Url::from_file_path(path).unwrap();
+    pub fn open(&mut self, path: &Path, text: &str) -> Uri {
+        let uri = file_uri(path);
         let language = if path.extension().is_some_and(|e| e == "py") {
             "python"
         } else {
@@ -180,7 +196,7 @@ impl Client {
 
     pub fn change(
         &mut self,
-        uri: &Url,
+        uri: &Uri,
         version: i32,
         changes: Vec<TextDocumentContentChangeEvent>,
     ) {
@@ -197,7 +213,7 @@ impl Client {
         );
     }
 
-    pub fn replace_all(&mut self, uri: &Url, version: i32, text: &str) {
+    pub fn replace_all(&mut self, uri: &Uri, version: i32, text: &str) {
         self.change(
             uri,
             version,

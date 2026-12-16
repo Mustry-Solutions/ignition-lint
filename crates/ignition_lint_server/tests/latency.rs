@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use common::*;
-use lsp_types::{Position, Range, TextDocumentContentChangeEvent, Url};
+use lsp_types::{Position, Range, TextDocumentContentChangeEvent};
 use serde_json::json;
 
 /// A view with `n` components: nested containers of labels with expression
@@ -328,14 +328,13 @@ fn library_edit_latency_in_workspace_scope() {
     }
     // Once the keystrokes stop, the rest of the workspace is checked
     // again: `m501` calls the renamed `lib.m500.f500`.
-    let caller = Url::from_file_path(
+    let caller = file_uri(
         path.parent()
             .unwrap()
             .parent()
             .unwrap()
             .join("m501/code.py"),
-    )
-    .unwrap();
+    );
     let start = Instant::now();
     let published = client.wait_for(|m| match m {
         lsp_server::Message::Notification(n) if n.method == "textDocument/publishDiagnostics" => {
