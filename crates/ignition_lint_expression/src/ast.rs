@@ -49,7 +49,7 @@ pub enum ExprKind {
 /// The raw text of a `{...}` reference.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoundRef {
-    /// Text between the braces, verbatim (Ignition does not trim it).
+    /// Text between the braces, verbatim as the expression lexer reads it.
     pub path: String,
     /// Range of `path` in the expression source.
     pub path_range: TextRange,

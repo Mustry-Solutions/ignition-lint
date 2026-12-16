@@ -637,11 +637,11 @@ fn expression_configuration_reads(
     e: &crate::EmbeddedExpression<'_>,
     refs: &mut References,
 ) {
-    for (r, resolved) in e.references() {
+    for (_, resolved) in e.references() {
         if let Reference::Tag(t) = resolved
             && !tag_path_names_value(&t.raw)
         {
-            configuration_read(file, e.file_range(r.path_range), &t.raw, refs);
+            configuration_read(file, e.file_range(t.range), &t.raw, refs);
         }
     }
     for call in e.parsed.expr.calls() {
