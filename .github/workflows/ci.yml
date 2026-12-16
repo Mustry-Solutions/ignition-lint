@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Installs the toolchain pinned in rust-toolchain.toml.
       - run: rustup toolchain install
       - run: cargo fmt --all --check
@@ -143,7 +143,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       # Caches are saved from main only: pull requests restore main's cache
       # and do not evict it with their own.
@@ -172,7 +172,7 @@ jobs:
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       # Temporary files (the tests' generated workspaces) on the drive of
       # the workspace (D:) rather than the system drive.
@@ -210,7 +210,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - name: Temporary files on the workspace drive
         if: runner.os == 'Windows'
@@ -230,7 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install the rust-version of Cargo.toml
         shell: bash
         run: |
@@ -250,7 +250,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: scripts/check-no-leak.sh
         shell: bash
         env:
@@ -272,7 +272,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: .github/scripts/plain-readme.sh README.md > /dev/null
 
   vscode:
@@ -285,7 +285,7 @@ jobs:
       run:
         working-directory: editors/vscode
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # `npm test` passes a glob to `node --test`, which Node.js expands
       # from version 21.
       - uses: actions/setup-node@v5
@@ -310,7 +310,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
@@ -360,7 +360,7 @@ jobs:
       matrix:
         target: ["8.1.48", "8.1.51", "8.3.3", "8.3.4", "8.3.6", "8.3.7", "8.3.8", "8.3.9", "8.3.10", "8.3.11", "2027.2.0-beta3"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: stubs-gen/run.sh --target=${{ matrix.target }}
       - run: git diff --exit-code -- crates/ignition_lint_stubs
 
@@ -377,7 +377,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Check module signing policy
