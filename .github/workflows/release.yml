@@ -93,7 +93,7 @@ jobs:
         if: "!(matrix.os == 'macos-latest' && matrix.target == 'x86_64-apple-darwin')"
         shell: bash
         run: target/${{ matrix.target }}/release/ignition-lint --version
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.platform }}
           path: target/${{ matrix.target }}/release/ignition-lint${{ contains(matrix.target, 'windows') && '.exe' || '' }}
@@ -138,7 +138,7 @@ jobs:
           package ignition-lint-macos bin/ignition-lint-macos tar
           package ignition-lint-windows-x64 bin/bin-win32-x64/ignition-lint.exe zip
           (cd dist && shasum -a 256 ignition-lint-* > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: archives
           path: dist/*
@@ -173,7 +173,7 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux || 'auto' }}
           args: --release --locked --out dist
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.target }}-${{ matrix.manylinux || 'native' }}
           path: dist/*.whl
@@ -207,7 +207,7 @@ jobs:
           cp bin/ignition-lint.exe "${exe[0]}"
           mkdir dist
           pipx run --spec wheel==0.45.1 wheel pack unpacked/* -d dist
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-x86_64-pc-windows-msvc-native
           path: dist/*.whl
@@ -224,7 +224,7 @@ jobs:
         with:
           command: sdist
           args: --out dist
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: sdist
           path: dist/*.tar.gz
@@ -269,7 +269,7 @@ jobs:
           done
           mkdir -p ../../dist
           npx --yes @vscode/vsce@3 package -o ../../dist/ignition-lint-vscode.vsix
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: vscode
           path: dist/ignition-lint-vscode.vsix
@@ -377,7 +377,7 @@ jobs:
           else
             cp build/Ignition-Lint.unsigned.modl "dist/Ignition-Lint$SUFFIX-$version.unsigned.modl"
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: modl${{ matrix.suffix }}
           path: editors/ignition/dist/*.modl

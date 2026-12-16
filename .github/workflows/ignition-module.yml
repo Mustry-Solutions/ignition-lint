@@ -83,7 +83,7 @@ jobs:
         if: matrix.target == '8.3'
         working-directory: .
         run: .github/scripts/check-modl-signature.test.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ignition-module-test-reports-${{ matrix.target }}
@@ -193,7 +193,7 @@ jobs:
           mkdir -p ci-artifacts
           $COMPOSE logs --no-color --timestamps > ci-artifacts/docker-compose.log || true
           $COMPOSE ps -a > ci-artifacts/docker-compose.status || true
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ignition-module-integration-logs-${{ matrix.image }}
