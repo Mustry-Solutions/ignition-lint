@@ -7,6 +7,11 @@ from 0.1.0 on.
 
 ## [Unreleased]
 
+### Changed
+
+- Windows downloads now ship without an Authenticode signature. GitHub
+  build provenance remains available for download verification.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
