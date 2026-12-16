@@ -134,6 +134,6 @@
     "@types/vscode": "~1.82.0",
     "@vscode/test-electron": "^3.1.0",
     "esbuild": "^0.28.0",
-    "typescript": "^5.6.0"
+    "typescript": "^7.0.2"
   }
 }
