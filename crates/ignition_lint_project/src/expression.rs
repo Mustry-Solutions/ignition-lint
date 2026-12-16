@@ -1,6 +1,6 @@
 //! Embedded Ignition expressions.
 
-use ignition_lint_expression::{BoundRef, Parsed, Reference, ReferenceContext};
+use ignition_lint_expression::{BoundRef, Parsed, Reference, ReferenceContext, parse_tag_path};
 use ignition_lint_json::JsonString;
 use ignition_lint_text::{TextRange, TextSize};
 
@@ -162,7 +162,21 @@ impl<'a> EmbeddedExpression<'a> {
             .expr
             .references()
             .into_iter()
-            .map(|r| (r, r.resolve(self.context)))
+            .map(|r| {
+                // Expression tags strip spaces and tabs around bracketed
+                // paths (8.3.3 and 8.3.11). Keep the original BoundRef
+                // and locate the resolved path inside it.
+                if self.kind == ExpressionKind::TagExpression {
+                    let start = r.path.trim_start_matches([' ', '\t']);
+                    if start.starts_with('[') {
+                        let offset =
+                            r.path_range.start() + TextSize::from(r.path.len() - start.len());
+                        let path = start.trim_end_matches([' ', '\t']);
+                        return (r, Reference::Tag(parse_tag_path(path, offset)));
+                    }
+                }
+                (r, r.resolve(self.context))
+            })
             .collect()
     }
 }

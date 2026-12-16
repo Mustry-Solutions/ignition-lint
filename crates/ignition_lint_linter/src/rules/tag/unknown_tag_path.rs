@@ -167,13 +167,13 @@ impl ExpressionRule for UnknownTagPath {
             (ModelData::Tags(t), Owner::Tag(id)) => t.tag(id).file,
             _ => cx.primary_file(),
         };
-        for (bound, reference) in e.references() {
+        for (_, reference) in e.references() {
             if let Reference::Tag(t) = reference
                 && t.is_valid()
                 && !t.is_relative()
             {
-                let range = e.file_range(bound.path_range);
-                check(cx, file, &bound.path, range, &e.node_path);
+                let range = e.file_range(t.range);
+                check(cx, file, &t.raw, range, &e.node_path);
             }
         }
         for call in e.parsed.expr.calls() {
