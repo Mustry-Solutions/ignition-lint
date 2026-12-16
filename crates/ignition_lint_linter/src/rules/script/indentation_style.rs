@@ -32,10 +32,10 @@ decorator), which is what Jython measures to open and close blocks.
 Continuation lines inside brackets or after a backslash, lines inside a
 multi-line string, comment-only lines and blank lines are not
 indentation and are not reported, so spaces that align a continuation
-line are fine with either style. When a statement's first token
-follows a line that ends with a backslash (`\` alone on a line), Jython
-measures the indentation of that earlier line, so the statement's own
-line is not reported.
+line are fine with either style. When a statement starts with an
+indented backslash on a line of its own, Jython measures the whitespace
+before that backslash. The rule checks that line and ignores the
+alignment of the following lines.
 Scripts that do not parse are not checked (`SCR001` reports them).
 
 Ignition 8.3 stores the bodies of Perspective and tag event scripts,
@@ -177,11 +177,8 @@ impl ScriptRule for IndentationStyle {
     }
 }
 
-/// The indentation of every statement line of a script that parses: the
-/// whitespace between the start of the line and the first token of each
-/// logical line (the token after a `NEWLINE`), when that is all Jython read
-/// there. Continuation lines and lines inside strings start no logical
-/// line; comment-only and blank lines produce no token.
+/// The indentation Jython measures at the start of each logical line.
+/// Continuations and lines inside strings start no logical line.
 fn statement_indents(source: &str) -> Vec<TextRange> {
     let (tokens, _) = ignition_lint_python::tokenize(source);
     let mut out = Vec::new();
@@ -202,38 +199,27 @@ fn statement_indents(source: &str) -> Vec<TextRange> {
             continue;
         };
         let start = token.range.start();
-        let line_start = TextSize::from(
-            source
-                .get(..start.to_usize())
-                .and_then(|before| before.rfind('\n'))
-                .map_or(0, |i| i + 1),
-        );
-        if after > line_start || line_start >= start {
+        if after >= start {
             continue;
         }
-        let range = TextRange::new(line_start, start);
-        // Jython measures the whitespace at the start of the first line it
-        // reads after a `NEWLINE`. When a line before this token's line is
-        // read too (a backslash continuation, or text the lexer drops such
-        // as an unterminated string), it measured that line, not this one:
-        // stay silent. Only blank and comment-only lines are skipped.
-        let skipped_only_blank_and_comment_lines = TextRange::new(after, line_start)
-            .slice(source)
-            .split_terminator('\n')
-            .all(|line| {
-                let line = line.strip_suffix('\r').unwrap_or(line);
-                let rest = line.trim_start_matches([' ', '\t', '\x0c']);
-                rest.is_empty() || rest.starts_with('#')
-            });
-        if !skipped_only_blank_and_comment_lines
-            || !range
-                .slice(source)
-                .bytes()
-                .all(|b| matches!(b, b' ' | b'\t'))
-        {
-            continue;
+        let mut line_start = after;
+        let prefix = TextRange::new(after, start).slice(source);
+        for line in prefix.split_inclusive('\n') {
+            let rest = line.trim_start_matches([' ', '\t']);
+            if line.ends_with('\n')
+                && (rest.starts_with('#') || rest.trim_matches(['\x0c', '\r', '\n']).is_empty())
+            {
+                line_start = line_start + TextSize::of(line);
+                continue;
+            }
+            // Stop at the first non-blank, non-comment line. It may
+            // start with a backslash or with text the lexer dropped.
+            let len = line.len() - rest.len();
+            if len > 0 && matches!(rest, "" | "\\\n" | "\\\r\n") {
+                out.push(TextRange::at(line_start, TextSize::from(len)));
+            }
+            break;
         }
-        out.push(range);
     }
     out
 }
@@ -388,6 +374,27 @@ mod tests {
             lines(&lint_module("SCR125", code)),
             [(5, "        ".to_owned())]
         );
+    }
+
+    #[test]
+    fn reports_only_the_indent_before_the_first_backslash() {
+        for code in [
+            "def f():\n    \\\n\tx = 1\n",
+            "def f():\n    \\\nx = 1\n",
+            "def f():\n    \\\n  \\\nx = 1\n",
+        ] {
+            assert!(library("m", code).lint(&["SCR001"]).is_empty(), "{code:?}");
+            assert_eq!(
+                lines(&lint_module("SCR125", code)),
+                [(2, "    ".to_owned())]
+            );
+            assert!(lint_style("space", code).is_empty());
+        }
+        let code = "def f():\r\n    # note \\\r\n\r\n\t\\\r\n    x = 1\r\n";
+        assert_eq!(lines(&lint_style("space", code)), [(4, "\t".to_owned())]);
+        assert!(lint_module("SCR125", code).is_empty());
+        let f = view(ViewScript::Action, "\t  \\\n    x = 1");
+        assert_eq!(decoded_flagged(&f.lint(&["SCR125"])), ["\t  "]);
     }
 
     #[test]
