@@ -351,7 +351,7 @@ jobs:
           exit 1
       - name: Sign and verify the tested Ignition module
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: Mustry-Solutions/.github/actions/sign-modules@48cc9a4bc711d36974f5d75c150aca30f78cb051
+        uses: Mustry-Solutions/.github/actions/sign-modules@6633211d753921525c7e84656bdd46cc1554c00c
         with:
           directory: editors/ignition/build
           target: ${{ matrix.target }}
