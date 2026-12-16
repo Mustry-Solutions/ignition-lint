@@ -12,6 +12,11 @@ from 0.1.0 on.
 - Windows downloads now ship without an Authenticode signature. GitHub
   build provenance remains available for download verification.
 
+### Fixed
+
+- `SCR125` now checks the indentation before a backslash that starts a
+  statement on a line of its own.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

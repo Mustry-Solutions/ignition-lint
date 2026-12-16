@@ -267,6 +267,27 @@ mod tests {
         );
     }
 
+    // Exported by Ignition 8.3.3 and 8.3.11. Both classes compile to
+    // @keyframes and an animation even with no static style properties.
+    #[test]
+    fn keyframes_belong_to_the_animation() {
+        let f = class(
+            Fixture::new(),
+            "Pulse",
+            r#"{"base": {"animation": {"keyframes": {
+                "0%": {"opacity": "0"}, "50%": {"color": "red"}, "100%": {"opacity": "1"}
+            }}}}"#,
+        );
+        let f = class(
+            f,
+            "PulseOnHover",
+            r#"{"base": {}, "variants": [{"pseudo": "hover", "animation": {"keyframes": {
+                "0%": {"opacity": "0"}, "50%": {"color": "red"}, "100%": {"opacity": "1"}
+            }}}]}"#,
+        );
+        assert!(f.lint(&["STYLE003", "STYLE004"]).is_empty());
+    }
+
     #[test]
     fn keys_are_exact_and_case_sensitive() {
         let f = class(
